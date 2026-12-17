@@ -68,14 +68,15 @@ html, body {
   border-radius: 999px; padding: 4px 12px; backdrop-filter: blur(8px);
   transition: opacity 0.4s;
 }
+#btnJournal svg, #btnMenu svg, #btnCam svg { width: 56%; height: 56%; display: block; margin: 0 auto; }
 #btnJournal {
-  pointer-events: auto; margin-inline-start: auto;
+  pointer-events: auto; margin-inline-start: auto; display: flex; align-items: center; justify-content: center;
   width: 42px; height: 42px; border-radius: 13px; font-size: 17px;
   background: var(--panel); color: var(--ink); border: 1px solid var(--line);
   backdrop-filter: blur(10px); box-shadow: var(--shadow);
 }
 #btnMenu {
-  pointer-events: auto; margin-inline-start: auto;
+  pointer-events: auto; display: flex; align-items: center; justify-content: center;
   width: 42px; height: 42px; border-radius: 13px; font-size: 17px;
   background: var(--panel); color: var(--ink); border: 1px solid var(--line);
   backdrop-filter: blur(10px); box-shadow: var(--shadow);
@@ -138,6 +139,7 @@ html, body {
 }
 #btnRun.on { background: rgba(232,196,119,0.9); color: #22190c; border-color: rgba(255,255,255,0.55); }
 #btnCam {
+  display: flex; align-items: center; justify-content: center;
   right: 0; bottom: calc(98px * var(--btn));
   width: calc(50px * var(--btn)); height: calc(50px * var(--btn));
   font-size: calc(18px * var(--btn));
@@ -202,14 +204,16 @@ body.side-left #btnTalk { right: auto; left: calc(58px * var(--btn)); }
   border-radius: 20px; padding: 16px 16px 12px; box-shadow: var(--shadow);
 }
 .sheet h3 { margin: 0 0 10px; font-size: 17px; color: var(--gold); font-weight: 700; }
+.sheet > button { flex: 0 0 auto; margin-top: 10px; }
 .paper {
-  overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 4px 2px 10px;
+  flex: 1 1 auto; min-height: 0;
+  overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 12px 12px 14px;
   font-size: 14.5px; line-height: 1.9; color: #f3e9d4;
   background: linear-gradient(180deg, rgba(246,239,220,0.07), rgba(246,239,220,0.03));
   border: 1px solid rgba(246,236,216,0.10); border-radius: 12px; padding: 12px;
 }
 .paper p { margin: 0 0 10px; }
-.jlist { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.jlist { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: 6px; }
 .jitem {
   border: 1px solid rgba(246,236,216,0.10); border-radius: 12px;
   padding: 10px 12px; margin-bottom: 8px; background: rgba(255,255,255,0.03);
@@ -327,8 +331,8 @@ body.side-left #btnTalk { right: auto; left: calc(58px * var(--btn)); }
     <div id="dayLabel">اليوم الأول</div>
   </div>
   <div id="zoneLabel">ساحة القرية</div>
-  <button id="btnJournal" aria-label="المفكرة">📖</button>
-  <button id="btnMenu" aria-label="القائمة">☰</button>
+  <button id="btnJournal" aria-label="المفكرة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v14.5H6.5A2.5 2.5 0 0 0 4 20V5.5z"/><path d="M4 20a2.5 2.5 0 0 1 2.5-2.5H19V21H6.5A2.5 2.5 0 0 1 4 20z"/><path d="M8 7.5h7"/><path d="M8 11h4.5"/></svg></button>
+  <button id="btnMenu" aria-label="القائمة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/></svg></button>
 </div>
 
 <div id="touch" class="hidden">
@@ -336,7 +340,7 @@ body.side-left #btnTalk { right: auto; left: calc(58px * var(--btn)); }
   <div id="stick" aria-label="عصا الحركة"><div id="stickKnob"></div></div>
   <div id="actions">
     <button id="btnTalk" class="tbtn talk hidden">تحدّث</button>
-    <button id="btnCam" class="tbtn cam" aria-label="تبديل المنظور">👁</button>
+    <button id="btnCam" class="tbtn cam" aria-label="تبديل المنظور"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.2 12S5.8 5.8 12 5.8 21.8 12 21.8 12 18.2 18.2 12 18.2 2.2 12 2.2 12z"/><circle cx="12" cy="12" r="2.7"/></svg></button>
     <button id="btnRun" class="tbtn run" aria-label="جري">جري</button>
     <button id="btnJump" class="tbtn jump" aria-label="نطة">نطة</button>
   </div>
@@ -1800,6 +1804,7 @@ class Player {
     this.bounds = null;      // optional clamp callback
     this.camBounds = null;   // optional camera clamp (indoors)
     this.camDistFn = null;   // optional max distance (indoors)
+    this.noWorldCollide = false; // indoors: the village colliders don't apply
     this.jumpHeld = false;
     this.landT = 0;
     this.facing = opts.facing ?? 0.5;
@@ -1856,9 +1861,9 @@ class Player {
 
     let nx = this.pos.x + this.vel.x * dt;
     let nz = this.pos.z + this.vel.z * dt;
-    const [rxp, rzp] = this.world.resolve(nx, nz, 0.42);
-    this.pos.x = clamp(rxp, -110, 110);
-    this.pos.z = clamp(rzp, -110, 110);
+    if (!this.noWorldCollide) { const [rxp, rzp] = this.world.resolve(nx, nz, 0.42); nx = rxp; nz = rzp; }
+    this.pos.x = clamp(nx, -110, 110);
+    this.pos.z = clamp(nz, -110, 110);
 
     const ground = this.groundAt(this.pos.x, this.pos.z);
     if (this.bounds) this.bounds(this.pos);
@@ -2204,7 +2209,9 @@ class NPCManager {
 
 
 const BASE = new THREE.Vector3(0, -60, 0);
-const W = 7.0, D = 6.2, H = 3.2;          // room footprint
+const W = 9.5, D = 8.5, H = 3.3;          // room footprint
+const BOX_POS = new THREE.Vector3(-2.7, 0.06, -2.9);
+const CUP_POS = new THREE.Vector3(3.7, 0, -3.95);
 
 class Interior {
   constructor(scene) {
@@ -2224,9 +2231,9 @@ class Interior {
   build() {
     const g = new GB(), glow = new GB();
     // floor: planks
-    for (let i = 0; i < 14; i++) {
-      const z = -D / 2 + (i + 0.5) * (D / 14);
-      g.b(i % 2 ? '#6b4a32' : '#5f4229', 0, 0, z, W, 0.12, D / 14 - 0.02);
+    for (let i = 0; i < 18; i++) {
+      const z = -D / 2 + (i + 0.5) * (D / 18);
+      g.b(i % 2 ? '#6b4a32' : '#5f4229', 0, 0, z, W, 0.12, D / 18 - 0.02);
     }
     // walls: horizontal log courses
     const logCols = ['#5a3f2a', '#63472f', '#553b27'];
@@ -2275,21 +2282,21 @@ class Interior {
       for (const [ox, oz] of [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]]) g.b('#4a3222', cx + ox, 0.21, cz + oz, 0.07, 0.42, 0.07);
     }
     // shelf with books
-    g.b('#4a3222', 2.5, 1.9, -2.6, 1.9, 0.08, 0.4);
-    g.b('#4a3222', 2.5, 1.35, -2.6, 1.9, 0.08, 0.4);
+    g.b('#4a3222', 1.2, 1.9, -D / 2 + 0.35, 1.9, 0.08, 0.4);
+    g.b('#4a3222', 1.2, 1.35, -D / 2 + 0.35, 1.9, 0.08, 0.4);
     const R = { v: 0 };
     const bookCols = ['#8f4a58', '#3f6b73', '#a8762f', '#4a6b3a', '#5a4a7a'];
     for (let s = 0; s < 2; s++) for (let i = 0; i < 9; i++) {
       const y = (s ? 1.98 : 1.43) + 0.13;
-      g.b(bookCols[(i + s) % 5], 1.7 + i * 0.2, y, -2.6, 0.1, 0.26 + (i % 3) * 0.04, 0.26);
+      g.b(bookCols[(i + s) % 5], 0.4 + i * 0.2, y, -D / 2 + 0.35, 0.1, 0.26 + (i % 3) * 0.04, 0.26);
     }
     // rug
     g.b('#7a4a3a', 0.2, 0.08, 0.4, 2.6, 0.04, 2.0);
     g.b('#9a6a4a', 0.2, 0.09, 0.4, 2.2, 0.04, 1.6);
     // hanging lamp
-    g.b('#2a2a30', 0, H - 0.4, 0, 0.05, 0.8, 0.05);
-    g.cone('#2a2a30', 0, H - 0.85, 0, 0.5, 0.3, 0.5);
-    glow.b('#ffe2ad', 0, H - 0.95, 0, 0.26, 0.16, 0.26);
+    g.b('#2a2a30', 2.1, H - 0.22, -0.9, 0.05, 0.45, 0.05);
+    g.cone('#2a2a30', 2.1, H - 0.55, -0.9, 0.42, 0.26, 0.42);
+    glow.b('#ffe2ad', 2.1, H - 0.63, -0.9, 0.24, 0.14, 0.24);
 
     const mat = new THREE.MeshLambertMaterial({ map: surfaceTexture(), vertexColors: true });
     const mesh = new THREE.Mesh(g.build(), mat);
@@ -2300,7 +2307,7 @@ class Interior {
 
     // ---- the grandfather's box ----
     this.box = new THREE.Group();
-    this.box.position.set(-1.9, 0.06, -1.9);
+    this.box.position.copy(BOX_POS);
     this.group.add(this.box);
     const bg = new GB(), bglow = new GB();
     bg.b('#5a3a24', 0, 0.28, 0, 1.0, 0.56, 0.66);
@@ -2326,7 +2333,7 @@ class Interior {
 
     // ---- the locked cupboard ----
     this.cupboard = new THREE.Group();
-    this.cupboard.position.set(2.55, 0, -2.72);
+    this.cupboard.position.copy(CUP_POS);
     this.group.add(this.cupboard);
     const cg = new GB();
     cg.b('#5a3d2a', 0, 1.0, 0, 1.4, 2.0, 0.6);
@@ -2348,13 +2355,13 @@ class Interior {
     // the notebook sitting inside
     this.notebook = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.44), new THREE.MeshBasicMaterial({ color: '#e8dfc9' }));
     this.notebook.rotation.x = -PI / 2;
-    this.notebook.position.set(0, 1.35, -2.55);
+    this.notebook.position.set(CUP_POS.x, 1.35, CUP_POS.z + 0.17);
     this.notebook.visible = false;
     this.group.add(this.notebook);
 
     // ---- lights ----
     this.lamp = new THREE.PointLight(0xffe0b0, 26, 14, 2);
-    this.lamp.position.set(0, H - 1.0, 0);
+    this.lamp.position.set(2.1, H - 0.75, -0.9);
     this.group.add(this.lamp);
     this.fireLight = new THREE.PointLight(0xff9a4c, 11, 9, 2);
     this.fireLight.position.set(-W / 2 + 1.0, 0.6, -1.4);
@@ -2371,13 +2378,15 @@ class Interior {
   get offset() { return BASE; }
 
   // where the player stands when walking in
-  get entry() { return new THREE.Vector3(BASE.x, BASE.y, BASE.z - 0.3); }
+  get entry() { return new THREE.Vector3(BASE.x + 0.9, BASE.y, BASE.z - 0.4); }
+  // the camera looks from behind-right toward the box and the fireplace
+  get entryYaw() { return 0.42; }
 
   interactables() {
     return [
-      { id: 'box', label: this.boxOpenTarget > 0.5 ? 'الصندوق مفتوح' : 'افتح صندوق الجد', pos: new THREE.Vector3(BASE.x - 1.9, BASE.y, BASE.z - 1.9), r: 1.9 },
-      { id: 'cupboard', label: 'الخزانة', pos: new THREE.Vector3(BASE.x + 2.5, BASE.y, BASE.z - 2.3), r: 2.0 },
-      { id: 'exit', label: 'اخرج من البيت', pos: new THREE.Vector3(BASE.x, BASE.y, BASE.z + 3.0), r: 1.7 },
+      { id: 'box', label: this.boxOpenTarget > 0.5 ? 'الصندوق مفتوح' : 'افتح صندوق الجد', pos: new THREE.Vector3(BASE.x + BOX_POS.x, BASE.y, BASE.z + BOX_POS.z), r: 1.9 },
+      { id: 'cupboard', label: 'الخزانة', pos: new THREE.Vector3(BASE.x + CUP_POS.x, BASE.y, BASE.z + CUP_POS.z + 0.5), r: 2.1 },
+      { id: 'exit', label: 'اخرج من البيت', pos: new THREE.Vector3(BASE.x, BASE.y, BASE.z + D / 2 - 0.2), r: 1.7 },
     ];
   }
 
@@ -2401,7 +2410,7 @@ class Interior {
   clampCam(v) {
     v.x = clamp(v.x, BASE.x - W / 2 + 0.45, BASE.x + W / 2 - 0.45);
     v.z = clamp(v.z, BASE.z - D / 2 + 0.45, BASE.z + D / 2 - 0.45);
-    v.y = clamp(v.y, BASE.y + 0.5, BASE.y + H - 0.55);
+    v.y = clamp(v.y, BASE.y + 0.9, BASE.y + H - 0.8);
     return v;
   }
 
@@ -3312,10 +3321,11 @@ function enterHouse() {
   player.bounds = (p) => interior.clampPos(p);
   player.camBounds = (v) => interior.clampCam(v);
   player.camDistFn = (p, dx, dz, want) => interior.camDistance(p, dx, dz, want);
-  player.camDist = 2.8;
-  player.camPitch = 0.22;
+  player.noWorldCollide = true;
+  player.camDist = 4.2;
+  player.camPitch = 0.20;
   const e = interior.entry;
-  player.teleport(e.x, e.z, 0);
+  player.teleport(e.x, e.z, interior.entryYaw);
   ui.toast('البيت القديم');
   const before = snapshotQuests();
   story.notify('enter', 'house');
@@ -3336,6 +3346,7 @@ function exitHouse() {
   player.bounds = null;
   player.camBounds = null;
   player.camDistFn = null;
+  player.noWorldCollide = false;
   player.camDist = 5.4;
   player.camPitch = 0.24;
   const d = world.houseDoor;
@@ -3567,9 +3578,9 @@ function startGame(continueSave) {
       player.bounds = (p) => interior.clampPos(p);
       player.camBounds = (v) => interior.clampCam(v);
       player.camDistFn = (p, dx, dz, want) => interior.camDistance(p, dx, dz, want);
-      player.camDist = 2.8;
-      player.camPitch = 0.22;
-  player.camBounds = (v) => interior.clampCam(v);
+      player.camDist = 4.2;
+      player.camPitch = 0.20;
+      player.noWorldCollide = true;
       player.teleport(savedGame.x ?? interior.entry.x, savedGame.z ?? interior.entry.z, savedGame.facing ?? 0);
     } else {
       player.teleport(savedGame.x ?? -6, savedGame.z ?? 13, savedGame.facing ?? 0.5);

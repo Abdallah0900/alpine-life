@@ -2382,11 +2382,11 @@ const NPCS = [
     palette: { coat: '#4a3a34', coatDark: '#33251f', trouser: '#3a3128', boot: '#2a2118', hat: '#3a2a22', hatDark: '#241812', scarf: '#a8563a', mitten: '#6b4a32', skin: '#d9a273' },
     home: 'forge',
     schedule: [
-      { from: 0, to: 6.5, at: [12, 9.5] },
-      { from: 6.5, to: 12, at: [10.5, 7.6] },
-      { from: 12, to: 13, at: [4, -1] },
-      { from: 13, to: 19, at: [10.5, 7.6] },
-      { from: 19, to: 24, at: [12, 9.5] },
+      { from: 0, to: 6.5, at: [-8, 4] },
+      { from: 6.5, to: 12, at: [-8, 4] },
+      { from: 12, to: 13, at: [2, -2] },
+      { from: 13, to: 19, at: [-8, 4] },
+      { from: 19, to: 24, at: [-8, 4] },
     ],
     lines: {
       morning: ['أنا إلياس. الورشة بتفتح مع الشمس، والحديد ما بيستناش.', 'لو عندك حاجة مكسورة، هاتها. بس أنا باخد خشب مش كلام.'],
@@ -2396,13 +2396,11 @@ const NPCS = [
     },
   },
   {
-    id: 'clara', name: 'كلارا', role: 'صاحبة الدكان',
+    id: 'clara', name: 'كلارا', role: 'صاحبة الدكان', indoorOnly: true,
     palette: { coat: '#6a4a6a', coatDark: '#4d3550', trouser: '#33304a', boot: '#3f2d1e', hat: '#e8dcc4', hatDark: '#6a4a6a', scarf: '#a8c2d2', mitten: '#a8c2d2', skin: '#f0c8a4' },
     home: 'shop',
     schedule: [
-      { from: 0, to: 7.5, at: [20.5, -3] },
-      { from: 7.5, to: 19, at: [19.2, -4.6] },
-      { from: 19, to: 24, at: [20.5, -3] },
+      { from: 0, to: 24, at: [19.2, -4.6] },
     ],
     lines: {
       morning: ['صباح الخير. الدكان فتح، والبضاعة اتظبطت.', 'لو معاك محصول، أنا بشتري. لو معاك فلوس، أنا ببيع.'],
@@ -2450,6 +2448,7 @@ class NPCManager {
     this.list = [];
     const R = mulberry(31);
     for (const def of NPCS) {
+      if (def.indoorOnly) continue;   // Clara lives at her counter inside the shop
       const char = createCharacter(def.palette);
       scene.add(char.group);
       const label = labelSprite(def.name, def.role);
@@ -2514,6 +2513,8 @@ class NPCManager {
 
   // where is this villager at this hour? used by the journal
   whereIs(id, hours) {
+    const def = NPCS.find((d) => d.id === id);
+    if (def && def.indoorOnly) return 'الدكان — عند الكاونتر';
     const npc = this.list.find((n) => n.def.id === id);
     if (!npc) return null;
     const [x, z] = this.slotAt(npc.def, hours);
@@ -4303,8 +4304,11 @@ function applyEffect(effect) {
   afterQuestChange(before);
 }
 
+const INDOOR_NPCS = { clara: { id: 'clara', name: 'كلارا', role: 'صاحبة الدكان' } };
+
 function startConversation(npcId) {
-  const npc = npcs.list.find((n) => n.def.id === npcId);
+  const npc = npcs.list.find((n) => n.def.id === npcId)
+    || (INDOOR_NPCS[npcId] ? { def: INDOOR_NPCS[npcId] } : null);
   if (!npc) return;
   const maker = CONVERSATIONS[npcId];
   if (!maker) {
@@ -4965,7 +4969,7 @@ requestAnimationFrame(frame);
 setTimeout(() => ui.hideLoading(), 260);
 
 window.__alpine = {
-  build: 'alpine-2026-12-17T1620',
+  build: 'alpine-2026-12-17T1625',
   world, player, npcs, scene, renderer, state, ui, story, interior, fishing, farm,
   castRod, strikeRod, journal: () => journalHTML(),
   setHour: (h) => world.setClock(h),

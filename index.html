@@ -4097,7 +4097,10 @@ class UI {
   }
 
   /* -------- reading (letter, notebook) -------- */
+  hideToast() { const el = $('toast'); if (el) el.classList.add('hidden'); }
+
   openReader(title, body) {
+    this.hideToast();
     this.readerOpen = true;
     $('readerTitle').textContent = title;
     $('readerBody').innerHTML = body.split('\n').filter((l) => l.trim()).map((p) => `<p>${p}</p>`).join('');
@@ -4114,6 +4117,7 @@ class UI {
 
   /* -------- journal -------- */
   openJournal(html) {
+    this.hideToast();
     this.journalOpen = true;
     $('journalBody').innerHTML = html;
     $('journal').classList.remove('hidden');
@@ -4129,6 +4133,7 @@ class UI {
 
   /* -------- fishing -------- */
   openFishing(title, hint) {
+    this.hideToast();
     this.fishingOpen = true;
     $('fishTitle').textContent = title;
     $('fishHint').textContent = hint || 'لما العلامة تدخل المنطقة الخضرا، دوس «اسحب».';
@@ -4159,6 +4164,7 @@ class UI {
   }
 
   openMenu(show) {
+    if (show) this.hideToast();
     this.menuOpen = show;
     $('menu').classList.toggle('hidden', !show);
     $('lookZone').classList.toggle('off', show);
@@ -4972,7 +4978,7 @@ requestAnimationFrame(frame);
 setTimeout(() => ui.hideLoading(), 260);
 
 window.__alpine = {
-  build: 'alpine-2026-12-17T1630',
+  build: 'alpine-2026-12-17T1635',
   world, player, npcs, scene, renderer, state, ui, story, interior, fishing, farm,
   castRod, strikeRod, journal: () => journalHTML(),
   setHour: (h) => world.setClock(h),

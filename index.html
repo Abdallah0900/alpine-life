@@ -343,6 +343,8 @@ body.side-left #btnTalk { right: auto; left: calc(58px * var(--btn)); }
 .jrow { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 14px; color: #cfd8e4; }
 .jrow b { color: #f2d79a; font-weight: 700; }
 
+#journal, #reader, #dlg, #menu { background: rgba(14, 21, 30, 0.97); }
+
 </style>
 </head>
 <body>
@@ -4978,7 +4980,7 @@ requestAnimationFrame(frame);
 setTimeout(() => ui.hideLoading(), 260);
 
 window.__alpine = {
-  build: 'alpine-2026-12-17T1635',
+  build: 'alpine-2026-12-17T1640',
   world, player, npcs, scene, renderer, state, ui, story, interior, fishing, farm,
   castRod, strikeRod, journal: () => journalHTML(),
   setHour: (h) => world.setClock(h),

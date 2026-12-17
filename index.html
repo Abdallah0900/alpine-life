@@ -2182,6 +2182,7 @@ class Player {
     this._v = new THREE.Vector3();
     this._desired = new THREE.Vector3();
     this._dir = new THREE.Vector3();
+    this._probe = new THREE.Vector3();
   }
 
   setMode(mode) {
@@ -2290,7 +2291,23 @@ class Player {
     }
     const target = this._v.set(this.pos.x, this.pos.y + 1.5, this.pos.z);
     const cp = Math.cos(this.camPitch), sp = Math.sin(this.camPitch);
-    const dir = this._dir.set(Math.sin(this.camYaw) * cp, sp, Math.cos(this.camYaw) * cp);
+    let viewYaw = this.camYaw;
+    if (this.camBounds) {
+      const roomFor = (yaw) => {
+        const px = target.x + Math.sin(yaw) * cp * 2.0;
+        const pz = target.z + Math.cos(yaw) * cp * 2.0;
+        const py = target.y + sp * 2.0;
+        this._probe.set(px, py, pz);
+        this.camBounds(this._probe);
+        return Math.hypot(this._probe.x - px, this._probe.z - pz) < 0.08;
+      };
+      if (!roomFor(viewYaw)) {
+        for (const off of [0.45, -0.45, 0.9, -0.9, 1.35, -1.35, 1.9, -1.9, 2.5, -2.5, PI]) {
+          if (roomFor(this.camYaw + off)) { viewYaw = this.camYaw + off; break; }
+        }
+      }
+    }
+    const dir = this._dir.set(Math.sin(viewYaw) * cp, sp, Math.cos(viewYaw) * cp);
     let dist = this.camDist;
     if (this.camDistFn) dist = this.camDistFn(target, dir.x, dir.z, dist);
     for (let i = 1; i <= 6; i++) {
@@ -2924,18 +2941,18 @@ class Room {
     pos.z = clamp(pos.z, this.BASE.z - RD / 2 + 0.5, this.BASE.z + RD / 2 - 0.3);
   }
   clampCam(v) {
-    v.x = clamp(v.x, this.BASE.x - RW / 2 + 0.45, this.BASE.x + RW / 2 - 0.45);
-    v.z = clamp(v.z, this.BASE.z - RD / 2 + 0.45, this.BASE.z + RD / 2 - 0.45);
-    v.y = clamp(v.y, this.BASE.y + 0.9, this.BASE.y + RH - 0.8);
+    v.x = clamp(v.x, this.BASE.x - RW / 2 + 0.75, this.BASE.x + RW / 2 - 0.75);
+    v.z = clamp(v.z, this.BASE.z - RD / 2 + 0.75, this.BASE.z + RD / 2 - 0.75);
+    v.y = clamp(v.y, this.BASE.y + 1.15, this.BASE.y + RH - 0.55);
   }
   camDistance(target, dx, dz, want) {
     let dist = want;
-    const m = 0.5;
+    const m = 0.75;
     if (dx > 0.001) dist = Math.min(dist, (this.BASE.x + RW / 2 - m - target.x) / dx);
     if (dx < -0.001) dist = Math.min(dist, (this.BASE.x - RW / 2 + m - target.x) / dx);
     if (dz > 0.001) dist = Math.min(dist, (this.BASE.z + RD / 2 - m - target.z) / dz);
     if (dz < -0.001) dist = Math.min(dist, (this.BASE.z - RD / 2 + m - target.z) / dz);
-    return clamp(dist, 1.8, want);
+    return clamp(dist, 1.15, want);
   }
 
   build() {
@@ -5080,7 +5097,7 @@ requestAnimationFrame(frame);
 setTimeout(() => ui.hideLoading(), 260);
 
 window.__alpine = {
-  build: 'alpine-2026-12-17T1715',
+  build: 'alpine-2026-12-17T1745',
   world, player, npcs, scene, renderer, state, ui, story, interior, fishing, farm,
   castRod, strikeRod, journal: () => journalHTML(),
   setHour: (h) => world.setClock(h),

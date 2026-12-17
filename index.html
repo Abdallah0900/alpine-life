@@ -854,11 +854,16 @@ const noiseC = makeNoise(4242);
 const WORLD_R = 150;
 const FLAT_R = 30;   // village floor stays level inside this radius
 
+const LAKE = { x: 0, z: 78, r: 22, water: -0.9, bed: -2.8 };
+
 function heightAt(x, z) {
   const r = Math.hypot(x, z);
   const flat = smoothstep(FLAT_R, FLAT_R + 34, r);
   let h = flat * (2.6 * noiseA(x * 0.022, z * 0.022) + 1.5 * noiseB(x * 0.07 + 5, z * 0.07 + 7) + 1.4);
   h += smoothstep(72, 128, r) * 13;
+  // the lake: a smooth basin scooped out of the meadow
+  const dl = Math.hypot(x - LAKE.x, z - LAKE.z);
+  if (dl < LAKE.r + 16) h = lerp(h, LAKE.bed, smoothstep(LAKE.r + 16, LAKE.r - 8, dl));
   return h;
 }
 
@@ -913,6 +918,7 @@ class World {
     this.buildTerrain();
     this.buildMountains();
     this.buildVillage();
+    this.buildLake();
     this.buildForest();
     this.buildSnow();
     this.update(0, { camera: null });
@@ -1377,11 +1383,30 @@ World.prototype.buildVillage = function () {
     { id: 'emma', x: 21, z: -24, rotY: -PI / 2, w: 8.5, d: 8, h: 4.4, wood: '#6d4c33', sign: 'بيت إيما' },
     { id: 'barn', x: 34, z: 20, rotY: -PI / 2 + 0.25, w: 12, d: 9, h: 5.0, wood: '#6b4a32', lit: false, balcony: false, sign: 'مزرعة لوكاس' },
   ];
+  this.doors = [];
+  const DOOR_INFO = {
+    house: { name: 'البيت القديم', room: 'house' },
+    mayor: { name: 'بيت العمدة مارتن', room: 'mayor' },
+    bakery: { name: 'مخبز آنا', room: 'bakery' },
+    shop: { name: 'دكان كلارا', room: 'shop' },
+    sophie: { name: 'بيت صوفي', room: null, knock: 'مفيش حد جوه — صوفي في المكتبة.' },
+    emma: { name: 'بيت إيما', room: null, knock: 'مفيش حد جوه. إيما في الساحة غالباً.' },
+    barn: { name: 'مزرعة لوكاس', room: null, knock: 'المخزن مقفول، لوكاس في الحيشان.' },
+  };
   for (const o of B) {
     chalet.call(this, g, glow, o);
     if (o.id === 'house') this.houseDef = o;
     if (o.signMesh) this.signMeshes.push(o.signMesh);
+    const info = DOOR_INFO[o.id];
+    if (info) {
+      const rot = o.rotY || 0;
+      const dx = Math.sin(rot) * (o.d / 2 + 0.55);
+      const dz = Math.cos(rot) * (o.d / 2 + 0.55);
+      this.doors.push({ id: o.id, name: info.name, room: info.room, knock: info.knock,
+        pos: new THREE.Vector3(o.x + dx, 0, o.z + dz), rot });
+    }
   }
+  this.doors.push({ id: 'church', name: 'الكنيسة', room: 'church', pos: new THREE.Vector3(0, 0, -20.3), rot: 0 });
   const ch = church.call(this, g, glow, { x: 0, z: -28 });
   this.signMeshes.push(ch.clock);
 
@@ -1575,6 +1600,123 @@ World.prototype.setBridgeRepaired = function (fixed) {
   });
 };
 
+
+/* ------------------------------------------------------------------ */
+/* the lake and the falls                                              */
+/* ------------------------------------------------------------------ */
+World.prototype.buildLake = function () {
+  const L = LAKE;
+  const g = new GB();
+  const pg = new GB();
+
+  // the water itself
+  const waterGeo = new THREE.CircleGeometry(L.r + 1.5, 48);
+  waterGeo.rotateX(-PI / 2);
+  const wMat = new THREE.MeshStandardMaterial({
+    map: waterTexture(), color: '#8fbcd8', roughness: 0.12, metalness: 0.4,
+    transparent: true, opacity: 0.9,
+  });
+  const lakeMesh = new THREE.Mesh(waterGeo, wMat);
+  lakeMesh.position.set(L.x, L.water, L.z);
+  this.scene.add(lakeMesh);
+  this.lakeMesh = lakeMesh;
+
+  // shore stones and a few reeds
+  const R = mulberry(9021);
+  for (let i = 0; i < 54; i++) {
+    const a = (i / 54) * TAU + R() * 0.08;
+    const rr = L.r + 0.6 + R() * 2.2;
+    const x = L.x + Math.cos(a) * rr, z = L.z + Math.sin(a) * rr;
+    const y = heightAt(x, z);
+    const s = 0.5 + R() * 1.1;
+    g.sl(i % 3 ? '#9aa3ab' : '#b6bec6', x, y + s * 0.25, z, s, s * 0.7, s * 0.9);
+  }
+  for (let i = 0; i < 26; i++) {
+    const a = R() * TAU, rr = L.r - 0.5 + R() * 2.0;
+    const x = L.x + Math.cos(a) * rr, z = L.z + Math.sin(a) * rr;
+    g.b('#6f7d4a', x, heightAt(x, z) + 0.5, z, 0.06, 1.0, 0.06);
+  }
+
+  // the wooden pier you fish from
+  const dz = L.z - L.r - 1.0;
+  for (let i = 0; i < 9; i++) {
+    const z = dz + i * 0.62;
+    g.b(i % 2 ? '#7a5638' : '#6b4a32', L.x, 0.34, z, 2.6, 0.12, 0.56);
+  }
+  for (const sx of [-1, 1]) {
+    g.b('#4a3222', L.x + sx * 1.15, 0.18, dz, 0.14, 1.4, 0.14);
+    g.b('#4a3222', L.x + sx * 1.15, 0.18, dz + 5.4, 0.14, 1.9, 0.14);
+    g.b('#4a3222', L.x + sx * 1.15, 0.18, dz + 3.0, 0.14, 1.6, 0.14);
+  }
+  // a lantern on the pier end
+  g.b('#3f2d1e', L.x + 1.0, 1.1, dz + 4.9, 0.1, 1.5, 0.1);
+  g.b('#2a2a30', L.x + 1.0, 1.9, dz + 4.9, 0.34, 0.34, 0.34);
+  this.pierLantern = new THREE.Vector3(L.x + 1.0, 1.9, dz + 4.9);
+
+  // the cliff the waterfall drops from, on the far shore
+  const fz = L.z + L.r + 3.5;
+  for (let i = 0; i < 7; i++) {
+    const w = 12 - i * 0.9;
+    g.b(i % 2 ? '#79818c' : '#8b939d', L.x + (i % 3 - 1) * 0.7, 1.2 + i * 1.5, fz + i * 0.8, w, 1.7, 3.2 - i * 0.2);
+  }
+  g.b('#f2f8ff', L.x, 12.2, fz + 2.0, 12.4, 0.5, 3.4);
+  for (let i = 0; i < 5; i++) g.b('#8b939d', L.x - 5 + i * 2.6, 13.4 + (i % 2), fz + 1.6, 1.6, 2.2, 1.6);
+
+  // the fall itself: a sheet of water with a scrolling texture
+  const fallGeo = new THREE.PlaneGeometry(5.2, 12.4, 1, 1);
+  const fallMat = new THREE.MeshBasicMaterial({ map: waterTexture(), color: '#cfeaf7', transparent: true, opacity: 0.82, depthWrite: false });
+  const fallMesh = new THREE.Mesh(fallGeo, fallMat);
+  fallMesh.position.set(L.x, 6.4, fz - 1.6);
+  fallMesh.rotation.y = PI;
+  this.scene.add(fallMesh);
+  this.fallMesh = fallMesh;
+  this.fallMat = fallMat;
+
+  // the pool splash where it lands
+  const poolGeo = new THREE.CircleGeometry(4.4, 24);
+  poolGeo.rotateX(-PI / 2);
+  const pool = new THREE.Mesh(poolGeo, new THREE.MeshBasicMaterial({ map: waterTexture(), color: '#dff2fb', transparent: true, opacity: 0.6, depthWrite: false }));
+  pool.position.set(L.x, L.water + 0.05, fz - 4.2);
+  this.scene.add(pool);
+  this.fallPool = pool;
+
+  // mist
+  const mc = mkCanvas(128, 128), mx = mc.getContext('2d');
+  const grd = mx.createRadialGradient(64, 64, 4, 64, 64, 62);
+  grd.addColorStop(0, 'rgba(236,246,255,0.85)');
+  grd.addColorStop(0.55, 'rgba(220,238,250,0.35)');
+  grd.addColorStop(1, 'rgba(210,232,248,0)');
+  mx.fillStyle = grd; mx.fillRect(0, 0, 128, 128);
+  const mTex = toTex(mc);
+  this.mist = [];
+  for (let i = 0; i < 7; i++) {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: mTex, transparent: true, depthWrite: false, opacity: 0.34 }));
+    const s = 5 + i * 1.4;
+    sp.scale.set(s, s * 0.8, 1);
+    sp.position.set(L.x + (i % 3 - 1) * 2.6, 1.2 + (i % 4) * 1.1, fz - 4.6 - (i % 3) * 1.4);
+    sp.userData = { baseY: sp.position.y, phase: i * 0.9, speed: 0.35 + (i % 3) * 0.12 };
+    this.scene.add(sp);
+    this.mist.push(sp);
+  }
+
+  // the path out of the village to the shore
+  pathStrip(pg, 0, 44, 0, L.z - L.r - 1.6, 5);
+  const pathM = new THREE.Mesh(pg.build(), new THREE.MeshLambertMaterial({ map: pathTexture(), vertexColors: true }));
+  pathM.receiveShadow = true;
+  this.scene.add(pathM);
+
+  const mesh = new THREE.Mesh(g.build(), new THREE.MeshLambertMaterial({ map: surfaceTexture(), vertexColors: true }));
+  mesh.castShadow = true; mesh.receiveShadow = true;
+  this.scene.add(mesh);
+
+  // the water is deep: keep the player on the shore, but let him walk out on the pier
+  this.pier = { x: L.x, hw: 1.35, z0: dz - 0.8, z1: dz + 5.9, y: 0.44 };
+  this.colliders.push({ type: 'lake', x: L.x, z: L.z, r: L.r + 1.0, pier: this.pier });
+  this.lake = L;
+  this.fishingSpot = new THREE.Vector3(L.x, 0, dz + 4.9);
+  this.fallsSpot = new THREE.Vector3(L.x + 6.5, 0, fz - 7.5);
+};
+
 World.prototype.buildForest = function () {
   const R = mulberry(70707);
   const pines = [], larches = [];
@@ -1761,6 +1903,21 @@ World.prototype.update = function (dt, ctx = {}) {
 
   // water shimmer
   if (this.waterMesh) this.waterMesh.material.map.offset.x = (this.waterMesh.material.map.offset.x + dt * 0.01) % 1;
+  if (this.lakeMesh) this.lakeMesh.material.map.offset.y = (this.lakeMesh.material.map.offset.y + dt * 0.008) % 1;
+  if (this.fallMat) {
+    this.fallMat.map.offset.y = (this.fallMat.map.offset.y - dt * 0.9) % 1;
+    this.fallMat.opacity = 0.74 + Math.sin(performance.now() * 0.006) * 0.06;
+  }
+  if (this.fallPool) this.fallPool.material.map.offset.x = (this.fallPool.material.map.offset.x + dt * 0.05) % 1;
+  if (this.mist) {
+    const t = performance.now() * 0.001;
+    for (const sp of this.mist) {
+      const u = sp.userData;
+      sp.position.y = u.baseY + Math.sin(t * u.speed + u.phase) * 0.7;
+      sp.position.x += Math.sin(t * 0.3 + u.phase) * dt * 0.4;
+      sp.material.opacity = 0.22 + 0.14 * (0.5 + 0.5 * Math.sin(t * u.speed * 1.3 + u.phase));
+    }
+  }
 
   // the old house door: swings when someone walks in, and a label when you are near
   if (this.doorPivot) {
@@ -1773,6 +1930,16 @@ World.prototype.update = function (dt, ctx = {}) {
 };
 
 // resolve a circle against the static colliders (used by the player and NPCs)
+// the door you are standing at, if any
+World.prototype.nearestDoor = function (pos, maxDist = 3.4) {
+  let best = null, bd = maxDist;
+  for (const d of this.doors) {
+    const dd = Math.hypot(d.pos.x - pos.x, d.pos.z - pos.z);
+    if (dd < bd) { bd = dd; best = d; }
+  }
+  return best ? { door: best, dist: bd } : null;
+};
+
 World.prototype.setDoorOpen = function (on) {
   this.doorOpenTarget = on ? 1 : 0;
 };
@@ -1793,6 +1960,13 @@ World.prototype.houseNear = function (x, z) {
 World.prototype.resolve = function (x, z, radius) {
   let nx = x, nz = z;
   for (const c of this.colliders) {
+    if (c.type === 'lake') {
+      if (c.pier && Math.abs(nx - c.pier.x) < c.pier.hw && nz > c.pier.z0 && nz < c.pier.z1) continue;
+      const dx = nx - c.x, dz = nz - c.z;
+      const d = Math.hypot(dx, dz), min = c.r + radius;
+      if (d < min && d > 0.0001) { nx = c.x + (dx / d) * min; nz = c.z + (dz / d) * min; }
+      continue;
+    }
     if (c.type === 'circle') {
       const dx = nx - c.x, dz = nz - c.z;
       const d = Math.hypot(dx, dz), min = c.r + radius;
@@ -1853,6 +2027,7 @@ class Player {
     this.camBounds = null;   // optional camera clamp (indoors)
     this.camDistFn = null;   // optional max distance (indoors)
     this.noWorldCollide = false; // indoors: the village colliders don't apply
+    this.floorFn = null;         // optional: walkable surfaces above the terrain (the pier)
     this.jumpHeld = false;
     this.landT = 0;
     this.facing = opts.facing ?? 0.5;
@@ -1961,7 +2136,10 @@ class Player {
     this.trackZone();
   }
 
-  groundAt(x, z) { return this.floorY != null ? this.floorY : heightAt(x, z); }
+  groundAt(x, z) {
+    if (this.floorFn) { const v = this.floorFn(x, z); if (v != null) return v; }
+    return this.floorY != null ? this.floorY : heightAt(x, z);
+  }
 
   updateCamera(dt) {
     const headY = 1.62;
@@ -2478,6 +2656,388 @@ class Interior {
 }
 
 
+/* ===== rooms.js ===== */
+// Alpine Life — the other houses you can walk into: the mayor's office, the bakery,
+// the church and the shop. One shell, a different room each time.
+
+
+const RW = 9, RD = 8, RH = 3.2;
+const PRESETS = {
+  mayor: {
+    base: -140,
+    wall: '#6b4a34', wallDark: '#553a28', floor: ['#5a4130', '#4e3728'], beam: '#3a2a1e',
+    lamp: 0xffdca8, fire: null,
+  },
+  bakery: {
+    base: -220,
+    wall: '#7a5638', wallDark: '#63452c', floor: ['#6b4f36', '#5e452e'], beam: '#3f2d1e',
+    lamp: 0xffd39a, fire: 0xff7a2a,
+  },
+  church: {
+    base: -300,
+    wall: '#8d949c', wallDark: '#767d85', floor: ['#6a6f78', '#5f646c'], beam: '#4a4f57',
+    lamp: 0xdfe8f5, fire: null,
+  },
+  shop: {
+    base: -380,
+    wall: '#6a4a30', wallDark: '#543a26', floor: ['#5c4331', '#503a29'], beam: '#3a2a1e',
+    lamp: 0xffd9a0, fire: null,
+  },
+};
+
+class Room {
+  constructor(scene, kind) {
+    this.kind = kind;
+    const P = PRESETS[kind];
+    this.P = P;
+    this.BASE = new THREE.Vector3(0, P.base, 0);
+    this.group = new THREE.Group();
+    this.group.position.copy(this.BASE);
+    this.group.visible = false;
+    scene.add(this.group);
+    this.build();
+  }
+
+  get offset() { return this.BASE; }
+  get entry() { return new THREE.Vector3(this.BASE.x, this.BASE.y, this.BASE.z - 0.4); }
+  get entryYaw() { return 0.42; }
+
+  show(on) { this.group.visible = !!on; }
+
+  clampPos(pos) {
+    pos.x = clamp(pos.x, this.BASE.x - RW / 2 + 0.5, this.BASE.x + RW / 2 - 0.5);
+    pos.z = clamp(pos.z, this.BASE.z - RD / 2 + 0.5, this.BASE.z + RD / 2 - 0.3);
+  }
+  clampCam(v) {
+    v.x = clamp(v.x, this.BASE.x - RW / 2 + 0.45, this.BASE.x + RW / 2 - 0.45);
+    v.z = clamp(v.z, this.BASE.z - RD / 2 + 0.45, this.BASE.z + RD / 2 - 0.45);
+    v.y = clamp(v.y, this.BASE.y + 0.9, this.BASE.y + RH - 0.8);
+  }
+  camDistance(target, dx, dz, want) {
+    let dist = want;
+    const m = 0.5;
+    if (dx > 0.001) dist = Math.min(dist, (this.BASE.x + RW / 2 - m - target.x) / dx);
+    if (dx < -0.001) dist = Math.min(dist, (this.BASE.x - RW / 2 + m - target.x) / dx);
+    if (dz > 0.001) dist = Math.min(dist, (this.BASE.z + RD / 2 - m - target.z) / dz);
+    if (dz < -0.001) dist = Math.min(dist, (this.BASE.z - RD / 2 + m - target.z) / dz);
+    return clamp(dist, 1.8, want);
+  }
+
+  build() {
+    const P = this.P, g = new GB(), glow = new GB();
+    // floor
+    for (let i = 0; i < 16; i++) {
+      const z = -RD / 2 + (i + 0.5) * (RD / 16);
+      g.b(i % 2 ? P.floor[0] : P.floor[1], 0, 0, z, RW, 0.12, RD / 16 - 0.02);
+    }
+    // walls
+    for (let i = 0; i < 9; i++) {
+      const y = 0.16 + i * 0.36;
+      g.b(P.wall, 0, y, -RD / 2 - 0.06, RW + 0.2, 0.36, 0.14);
+      g.b(P.wallDark, -RW / 2 - 0.06, y, 0, 0.14, 0.36, RD);
+      g.b(P.wallDark, RW / 2 + 0.06, y, 0, 0.14, 0.36, RD);
+    }
+    for (let i = 0; i < 9; i++) {
+      const y = 0.16 + i * 0.36;
+      g.b(P.wall, -RW / 4 - 0.55, y, RD / 2 + 0.06, RW / 2 - 1.1, 0.36, 0.14);
+      g.b(P.wall, RW / 4 + 0.55, y, RD / 2 + 0.06, RW / 2 - 1.1, 0.36, 0.14);
+    }
+    g.b(P.beam, -0.72, 1.1, RD / 2 + 0.08, 0.16, 2.2, 0.2);
+    g.b(P.beam, 0.72, 1.1, RD / 2 + 0.08, 0.16, 2.2, 0.2);
+    g.b(P.beam, 0, 2.24, RD / 2 + 0.08, 1.6, 0.18, 0.2);
+    g.b(P.beam, 0, RH, 0, RW + 0.3, 0.14, RD + 0.3);
+    for (let i = -1; i <= 1; i++) g.b(P.beam, i * 2.2, RH - 0.16, 0, 0.22, 0.22, RD);
+    // a window on the left wall
+    g.b(P.beam, -RW / 2 + 0.02, 1.8, 0.6, 0.1, 1.3, 1.5);
+    glow.b('#cfe6f7', -RW / 2 + 0.12, 1.8, 0.6, 0.04, 1.15, 1.35);
+
+    const K = this.kind;
+    if (K === 'mayor') {
+      // the mayor's office: a long desk, a map of the valley, shelves of ledgers
+      g.b('#5a3d2a', 0.4, 0.74, -1.4, 2.6, 0.12, 1.1);
+      for (const [lx, lz] of [[-0.8, -0.5], [0.8, -0.5], [-0.8, 0.5], [0.8, 0.5]]) g.b('#3f2d1e', 0.4 + lx, 0.36, -1.4 + lz, 0.12, 0.72, 0.12);
+      g.b('#e8dfc9', 0.4, 0.82, -1.4, 0.7, 0.03, 0.5);
+      g.b('#3f2d1e', 1.4, 0.9, -1.5, 0.3, 0.16, 0.22);
+      g.b('#5a3d2a', 2.6, 0.42, -1.0, 0.7, 0.84, 0.7);           // the mayor's chair
+      g.b('#5a3d2a', 2.6, 1.0, -1.35, 0.7, 0.7, 0.1);
+      // map of the valley on the back wall
+      g.b('#3a2a1e', -1.8, 1.9, -RD / 2 + 0.12, 3.2, 2.0, 0.06);
+      // shelves of ledgers
+      for (let s = 0; s < 2; s++) for (let i = 0; i < 7; i++) {
+        g.b(['#7a3a3a', '#3a5a6a', '#6a5a3a'][i % 3], 2.6 - i * 0.22, 1.35 + s * 0.55, -RD / 2 + 0.4, 0.16, 0.34, 0.3);
+      }
+      g.b('#4a3222', 2.0, 1.2, -RD / 2 + 0.4, 2.0, 0.08, 0.36);
+      g.b('#4a3222', 2.0, 1.75, -RD / 2 + 0.4, 2.0, 0.08, 0.36);
+      this.interact = { id: 'ledger', label: 'اقرأ سجل القرية', pos: new THREE.Vector3(this.BASE.x + 0.4, this.BASE.y, this.BASE.z - 1.4), r: 2.0 };
+    } else if (K === 'bakery') {
+      // the bakery: a stone oven, a floured counter, racks of bread
+      g.b('#8d949c', -2.6, 0.9, -RD / 2 + 1.0, 3.2, 1.8, 2.0);
+      g.b('#2a1e15', -2.6, 0.9, -RD / 2 + 2.1, 1.3, 1.1, 0.3);
+      glow.b('#ff7a2a', -2.6, 0.85, -RD / 2 + 2.2, 1.0, 0.85, 0.1);
+      g.b('#5a3d2a', 1.6, 0.86, 0.2, 3.2, 0.14, 1.0);
+      for (const [lx, lz] of [[-1.4, -0.4], [1.4, -0.4], [-1.4, 0.4], [1.4, 0.4]]) g.b('#3f2d1e', 1.6 + lx, 0.42, 0.2 + lz, 0.12, 0.84, 0.12);
+      for (let i = 0; i < 5; i++) g.sl('#c99a5a', 0.6 + i * 0.5, 0.98, 0.2, 0.34, 0.2, 0.26);
+      for (let s = 0; s < 2; s++) {
+        g.b('#4a3222', 2.6, 1.25 + s * 0.6, -RD / 2 + 0.35, 2.2, 0.08, 0.4);
+        for (let i = 0; i < 6; i++) g.sl('#c99a5a', 1.8 + i * 0.32, 1.36 + s * 0.6, -RD / 2 + 0.35, 0.24, 0.16, 0.2);
+      }
+      g.sl('#e8dfc9', -1.6, 0.3, 1.6, 0.9, 0.6, 0.9);
+      g.sl('#e8dfc9', -0.9, 0.24, 1.9, 0.7, 0.5, 0.7);
+      this.interact = { id: 'bread', label: 'خد رغيف سخن', pos: new THREE.Vector3(this.BASE.x + 1.6, this.BASE.y, this.BASE.z + 0.2), r: 2.0 };
+    } else if (K === 'church') {
+      // the church: two rows of pews, an altar, tall candles
+      for (let r = 0; r < 4; r++) for (const sx of [-1, 1]) {
+        const x = sx * 1.5, z = 2.0 - r * 1.3;
+        g.b('#5a3d2a', x, 0.44, z, 2.0, 0.12, 0.5);
+        g.b('#5a3d2a', x, 0.75, z + 0.22, 2.0, 0.6, 0.1);
+        for (const ox of [-0.8, 0.8]) g.b('#3f2d1e', x + ox, 0.22, z, 0.1, 0.44, 0.42);
+      }
+      g.b('#9aa0a6', 0, 0.5, -RD / 2 + 1.0, 3.4, 1.0, 1.2);
+      g.b('#c3c8cd', 0, 1.06, -RD / 2 + 1.0, 3.6, 0.12, 1.35);
+      g.b('#e8dfc9', 0, 1.2, -RD / 2 + 1.0, 0.9, 0.18, 0.5);
+      for (const sx of [-1, 1]) {
+        g.b('#3f2d1e', sx * 1.1, 1.5, -RD / 2 + 1.2, 0.1, 0.9, 0.1);
+        glow.b('#ffd9a0', sx * 1.1, 2.0, -RD / 2 + 1.2, 0.14, 0.22, 0.14);
+      }
+      // a tall window behind the altar
+      g.b('#3a3f46', 0, 2.1, -RD / 2 + 0.1, 1.5, 2.2, 0.1);
+      glow.b('#bfe6f6', 0, 2.1, -RD / 2 + 0.16, 1.2, 1.9, 0.04);
+      this.interact = { id: 'altar', label: 'اقرأ اللوحة عند المذبح', pos: new THREE.Vector3(this.BASE.x, this.BASE.y, this.BASE.z - RD / 2 + 2.0), r: 2.2 };
+    } else {
+      // the shop: a counter, shelves of goods, sacks of seed
+      g.b('#5a3d2a', 0, 0.9, -1.6, 5.4, 0.14, 0.9);
+      g.b('#3f2d1e', 0, 0.45, -1.6, 5.4, 0.9, 0.16);
+      for (let s = 0; s < 3; s++) {
+        g.b('#4a3222', 0, 1.3 + s * 0.55, -RD / 2 + 0.35, 6.2, 0.08, 0.42);
+        for (let i = 0; i < 9; i++) {
+          const c = ['#8a5a3a', '#3f6b73', '#a8762f', '#4a6b3a', '#6a4a6a'][i % 5];
+          g.b(c, -2.8 + i * 0.7, 1.42 + s * 0.55, -RD / 2 + 0.35, 0.34, 0.3, 0.3);
+        }
+      }
+      for (let i = 0; i < 3; i++) g.sl('#c9b48a', -1.6 + i * 1.0, 0.3, 0.9, 0.7, 0.6, 0.7);
+      g.b('#6b4a32', 1.8, 0.4, 1.4, 1.0, 0.8, 1.0);
+      this.interacts = [
+        { id: 'buy_carrot', label: 'بذور جزر — ٤', pos: new THREE.Vector3(this.BASE.x - 1.7, this.BASE.y, this.BASE.z - 1.1), r: 1.7 },
+        { id: 'buy_potato', label: 'بذور بطاطس — ٧', pos: new THREE.Vector3(this.BASE.x - 0.3, this.BASE.y, this.BASE.z - 1.1), r: 1.7 },
+        { id: 'buy_cabbage', label: 'بذور ملفوف — ١١', pos: new THREE.Vector3(this.BASE.x + 1.1, this.BASE.y, this.BASE.z - 1.1), r: 1.7 },
+        { id: 'sell', label: 'بيع المحصول', pos: new THREE.Vector3(this.BASE.x + 2.2, this.BASE.y, this.BASE.z - 1.1), r: 1.7 },
+      ];
+    }
+
+    const mesh = new THREE.Mesh(g.build(), new THREE.MeshLambertMaterial({ map: surfaceTexture(), vertexColors: true }));
+    mesh.receiveShadow = true;
+    this.group.add(mesh);
+    if (K === 'mayor') {
+      const map = signMesh('خريطة الوادي', { bg: '#e0cfa8', fg: '#4a3524', border: '#8a6b3a' });
+      map.scale.set(2.9, 1.7, 1);
+      map.position.set(-1.8, 1.9, -RD / 2 + 0.2);
+      this.group.add(map);
+    }
+    this.glowMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+    this.group.add(new THREE.Mesh(glow.build(), this.glowMat));
+
+    // light: a lamp in the middle and, for the bakery, the oven
+    this.lamp = new THREE.PointLight(P.lamp, 24, 14, 2);
+    this.lamp.position.set(1.4, RH - 0.7, -0.6);
+    this.group.add(this.lamp);
+    const fill = new THREE.PointLight(0xcfe0f2, 8, 12, 2);
+    fill.position.set(-1.6, 2.2, 1.6);
+    this.group.add(fill);
+    if (P.fire) {
+      this.fireLight = new THREE.PointLight(P.fire, 12, 9, 2);
+      this.fireLight.position.set(-2.6, 0.9, -RD / 2 + 2.4);
+      this.group.add(this.fireLight);
+    }
+  }
+
+  update(dt) {
+    if (this.fireLight) this.fireLight.intensity = 10 + Math.sin(performance.now() * 0.006) * 2.4;
+  }
+
+  interactables() {
+    const out = this.interacts || (this.interact ? [this.interact] : []);
+    return out.concat([{ id: 'exit', label: 'اخرج', pos: new THREE.Vector3(this.BASE.x, this.BASE.y, this.BASE.z + RD / 2 - 1.0), r: 2.0 }]);
+  }
+}
+
+
+/* ===== farm.js ===== */
+// Alpine Life — the vegetable patch behind the old house.
+
+
+
+// growth and water are counted in in-game hours (24 in-game hours = one day)
+const CROPS = {
+  carrot: { name: 'جزر', grow: 18, seed: 4, price: 9, fruit: '#d98a3a', leaf: '#4f7d3c' },
+  potato: { name: 'بطاطس', grow: 30, seed: 7, price: 16, fruit: '#c19a62', leaf: '#5d8340' },
+  cabbage: { name: 'ملفوف', grow: 46, seed: 11, price: 28, fruit: '#b8d493', leaf: '#6f9a4a' },
+};
+const CROP_IDS = Object.keys(CROPS);
+
+const FARM_ORIGIN = { x: -26.6, z: 10.2 };
+const COL_GAP = 2.0, ROW_GAP = 2.4, COLS = 3, ROWS = 2;
+const FARM_WATER_FULL = 20;   // in-game hours a watering lasts
+
+function farmPlotPos(i) {
+  const c = i % COLS, r = Math.floor(i / COLS);
+  const x = FARM_ORIGIN.x - c * COL_GAP;
+  const z = FARM_ORIGIN.z + r * ROW_GAP;
+  return { x, z, y: heightAt(x, z) };
+}
+
+class Farm {
+  constructor(scene) {
+    this.group = new THREE.Group();
+    scene.add(this.group);
+    this.plots = [];
+    this.stemMat = new THREE.MeshLambertMaterial({ color: '#4f7d3c' });
+    this.dryMat = new THREE.MeshLambertMaterial({ color: '#8a8a52' });
+
+    // soil beds and the little fence around the patch
+    const g = new GB();
+    for (let i = 0; i < COLS * ROWS; i++) {
+      const p = farmPlotPos(i);
+      g.b('#4a3524', p.x, p.y + 0.12, p.z, 1.5, 0.24, 1.7);
+      g.b('#5c4530', p.x, p.y + 0.24, p.z, 1.42, 0.06, 1.62);
+    }
+    const x0 = FARM_ORIGIN.x + 1.3, x1 = FARM_ORIGIN.x - (COLS - 1) * COL_GAP - 1.3;
+    const z0 = FARM_ORIGIN.z - 1.3, z1 = FARM_ORIGIN.z + (ROWS - 1) * ROW_GAP + 1.3;
+    for (let x = x1; x <= x0; x += 0.55) {
+      g.b('#6b4a32', x, 0.34, z0, 0.1, 0.68, 0.1);
+      g.b('#6b4a32', x, 0.34, z1, 0.1, 0.68, 0.1);
+    }
+    for (let z = z0; z <= z1; z += 0.55) {
+      g.b('#6b4a32', x0, 0.34, z, 0.1, 0.68, 0.1);
+      g.b('#6b4a32', x1, 0.34, z, 0.1, 0.68, 0.1);
+    }
+    for (const [lx, lz] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) g.b('#5a3d2a', lx, 0.34, lz, 0.16, 0.72, 0.16);
+    g.b('#6b4a32', (x0 + x1) / 2, 0.62, z0, x0 - x1, 0.08, 0.08);
+    g.b('#6b4a32', (x0 + x1) / 2, 0.62, z1, x0 - x1, 0.08, 0.08);
+    // a water barrel by the gate
+    const bx = FARM_ORIGIN.x + 2.0, bz = FARM_ORIGIN.z - 1.9;
+    g.cylLo('#5a3d2a', bx, 0.44, bz, 0.9, 0.88, 0.9);
+    g.cylLo('#2a3a44', bx, 0.86, bz, 0.78, 0.06, 0.78);
+    // seed sack
+    g.sl('#c9b48a', FARM_ORIGIN.x + 2.2, 0.3, FARM_ORIGIN.z + 0.6, 0.7, 0.6, 0.7);
+    const mesh = new THREE.Mesh(g.build(), new THREE.MeshLambertMaterial({ map: surfaceTexture(), vertexColors: true }));
+    mesh.receiveShadow = true;
+    this.group.add(mesh);
+    this.seedSack = new THREE.Vector3(FARM_ORIGIN.x + 2.2, 0, FARM_ORIGIN.z + 0.6);
+    this.barrel = new THREE.Vector3(bx, 0, bz);
+
+    // one plant group per plot, built once and scaled as it grows
+    for (let i = 0; i < COLS * ROWS; i++) {
+      const p = farmPlotPos(i);
+      const plant = new THREE.Group();
+      plant.position.set(p.x, p.y + 0.26, p.z);
+      plant.visible = false;
+      for (let s = 0; s < 3; s++) {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.5, 0.07), this.stemMat);
+        m.position.set((s - 1) * 0.26, 0.25, ((s % 2) - 0.5) * 0.3);
+        plant.add(m);
+      }
+      const fruit = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6),
+        new THREE.MeshLambertMaterial({ color: '#6f9a4a' }));
+      fruit.position.set(0, 0.5, 0);
+      plant.add(fruit);
+      this.group.add(plant);
+      this.plots.push({ i, x: p.x, y: p.y, z: p.z, crop: null, growth: 0, water: 0, plant, fruit, dry: false });
+    }
+  }
+
+  /* ---------------- state ---------------- */
+  plantCrop(i, crop) {
+    const p = this.plots[i];
+    if (!p || p.crop || !CROPS[crop]) return false;
+    p.crop = crop;
+    p.growth = 0;
+    p.water = 0;
+    return true;
+  }
+
+  water(i) {
+    const p = this.plots[i];
+    if (!p || !p.crop) return false;
+    p.water = FARM_WATER_FULL;
+    return true;
+  }
+
+  harvest(i) {
+    const p = this.plots[i];
+    if (!p || !p.crop || p.growth < CROPS[p.crop].grow) return null;
+    const crop = p.crop;
+    p.crop = null;
+    p.growth = 0;
+    p.water = 0;
+    return crop;
+  }
+
+  progress(p) { return p.crop ? clamp(p.growth / CROPS[p.crop].grow, 0, 1) : 0; }
+  ready(p) { return !!p.crop && p.growth >= CROPS[p.crop].grow; }
+  hoursLeft(p) {
+    if (!p.crop) return 0;
+    return Math.max(0, Math.ceil(CROPS[p.crop].grow - p.growth));
+  }
+
+  nearest(pos, maxDist = 2.4) {
+    let best = null, bd = maxDist;
+    for (const p of this.plots) {
+      const d = Math.hypot(p.x - pos.x, p.z - pos.z);
+      if (d < bd) { bd = d; best = p; }
+    }
+    return best;
+  }
+
+  nearSack(pos, maxDist = 2.4) {
+    return Math.hypot(pos.x - this.seedSack.x, pos.z - this.seedSack.z) < maxDist;
+  }
+  nearBarrel(pos, maxDist = 2.4) {
+    return Math.hypot(pos.x - this.barrel.x, pos.z - this.barrel.z) < maxDist;
+  }
+
+  /* ---------------- per frame ---------------- */
+  update(dHours) {
+    for (const p of this.plots) {
+      if (!p.crop) {
+        if (p.plant.visible) p.plant.visible = false;
+        continue;
+      }
+      if (p.water > 0) {
+        const used = Math.min(p.water, dHours);
+        p.water -= used;
+        p.growth = Math.min(CROPS[p.crop].grow, p.growth + used);
+      }
+      const pr = this.progress(p);
+      p.plant.visible = true;
+      p.plant.scale.set(0.7 + pr * 0.5, 0.25 + pr * 0.95, 0.7 + pr * 0.5);
+      p.fruit.visible = pr > 0.5;
+      p.fruit.scale.setScalar(0.45 + pr * 0.8);
+      p.fruit.material.color.set(CROPS[p.crop].fruit);
+      const dry = p.water <= 0 && !this.ready(p);
+      if (dry !== p.dry) {
+        p.dry = dry;
+        for (let k = 0; k < 3; k++) p.plant.children[k].material = dry ? this.dryMat : this.stemMat;
+      }
+    }
+  }
+
+  serialize() {
+    return this.plots.map((p) => ({ c: p.crop, g: +p.growth.toFixed(2), w: +p.water.toFixed(2) }));
+  }
+  load(d) {
+    if (!Array.isArray(d)) return;
+    for (let i = 0; i < this.plots.length; i++) {
+      const s = d[i];
+      const p = this.plots[i];
+      if (!s || !s.c || !CROPS[s.c]) { p.crop = null; p.growth = 0; p.water = 0; continue; }
+      p.crop = s.c;
+      p.growth = s.g || 0;
+      p.water = s.w || 0;
+    }
+  }
+}
+
+
 /* ===== story.js ===== */
 // Alpine Life — Chapter 1: quests, flags, and the villagers' conversations.
 
@@ -2700,7 +3260,7 @@ class Story {
   reset() {
     this.quests = {};
     this.flags = {};
-    this.items = { plank: 0, bread: 0 };
+    this.items = { plank: 0, bread: 0, coins: 30, seed_carrot: 2, seed_potato: 1, seed_cabbage: 0, carrot: 0, potato: 0, cabbage: 0, fish: 0 };
     this.chapter = 1;
     this.chapterDone = false;
     this.log = [];
@@ -2781,7 +3341,7 @@ class Story {
     if (!d) return;
     this.quests = d.quests || {};
     this.flags = d.flags || {};
-    this.items = Object.assign({ plank: 0, bread: 0 }, d.items || {});
+    this.items = Object.assign({ plank: 0, bread: 0, coins: 30, seed_carrot: 0, seed_potato: 0, seed_cabbage: 0, carrot: 0, potato: 0, cabbage: 0, fish: 0 }, d.items || {});
     this.chapter = d.chapter || 1;
     this.chapterDone = !!d.chapterDone;
   }
@@ -2792,6 +3352,7 @@ class Story {
 // Alpine Life — sound made in code: wind, snow under boots, a far bird, an owl.
 
 let AC = null, master = null, windGain = null, windFilter = null, noiseBuf = null;
+let fallGain = null, fallFilter = null;
 let started = false;
 let nextAmbient = 6;
 
@@ -2830,7 +3391,58 @@ const Audio = {
     windGain = AC.createGain(); windGain.gain.value = 0.05;
     src.connect(windFilter); windFilter.connect(windGain); windGain.connect(master);
     src.start();
+
+    // the waterfall: a broadband hiss plus a low rumble, silent until you get near
+    fallGain = AC.createGain(); fallGain.gain.value = 0;
+    fallGain.connect(master);
+    const fall = AC.createBufferSource();
+    fall.buffer = noiseBuf; fall.loop = true;
+    fallFilter = AC.createBiquadFilter();
+    fallFilter.type = 'bandpass'; fallFilter.frequency.value = 900; fallFilter.Q.value = 0.5;
+    const fallLow = AC.createBiquadFilter();
+    fallLow.type = 'lowpass'; fallLow.frequency.value = 220;
+    const fallLowGain = AC.createGain(); fallLowGain.gain.value = 0.7;
+    fall.connect(fallFilter); fallFilter.connect(fallGain);
+    fall.connect(fallLow); fallLow.connect(fallLowGain); fallLowGain.connect(fallGain);
+    fall.start();
+
     started = true;
+  },
+
+  // 0 far away, 1 right under the falls
+  setWaterfall(level) {
+    if (!started || !fallGain) return;
+    fallGain.gain.setTargetAtTime(clamp(level, 0, 1) * 0.16, AC.currentTime, 0.4);
+    fallFilter.frequency.setTargetAtTime(700 + clamp(level, 0, 1) * 900, AC.currentTime, 0.5);
+  },
+
+  splash(power = 1) {
+    if (!started) return;
+    const t = AC.currentTime;
+    const s = AC.createBufferSource();
+    s.buffer = noiseBuf; s.playbackRate.value = 1.2;
+    const bp = AC.createBiquadFilter();
+    bp.type = 'bandpass'; bp.frequency.setValueAtTime(1800, t);
+    bp.frequency.exponentialRampToValueAtTime(420, t + 0.35);
+    bp.Q.value = 1.1;
+    const g = AC.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.13 * power, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0006, t + 0.45);
+    s.connect(bp); bp.connect(g); g.connect(master);
+    s.start(t, Math.random(), 0.5); s.stop(t + 0.5);
+  },
+
+  reel() {
+    if (!started) return;
+    const t = AC.currentTime;
+    const o = AC.createOscillator(), g = AC.createGain();
+    o.type = 'square'; o.frequency.value = 1200;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.02, t + 0.005);
+    g.gain.exponentialRampToValueAtTime(0.0004, t + 0.07);
+    o.connect(g); g.connect(master);
+    o.start(t); o.stop(t + 0.09);
   },
 
   setVolume(v) { if (master) master.gain.value = clamp(v, 0, 1); },
@@ -3230,6 +3842,8 @@ class UI {
 
 
 
+
+
 const SAVE_KEY = 'alpine_life_save_v2';
 const OLD_KEYS = ['alpine_life_save_v1'];
 const DAY_MINUTES = 15;
@@ -3249,6 +3863,20 @@ const player = new Player(scene, world, { x: -6, z: 13, facing: 0.5 });
 const npcs = new NPCManager(scene, world);
 const interior = new Interior(scene);
 const story = new Story();
+const rooms = {
+  mayor: new Room(scene, 'mayor'),
+  bakery: new Room(scene, 'bakery'),
+  church: new Room(scene, 'church'),
+  shop: new Room(scene, 'shop'),
+};
+const ROOMS = { house: interior, mayor: rooms.mayor, bakery: rooms.bakery, church: rooms.church, shop: rooms.shop };
+const farm = new Farm(scene);
+// the pier is a walkable surface a little above the water
+player.floorFn = (x, z) => {
+  const p = world.pier;
+  if (p && Math.abs(x - p.x) < p.hw && z > p.z0 && z < p.z1) return p.y;
+  return null;
+};
 
 const state = {
   day: 1,
@@ -3259,6 +3887,8 @@ const state = {
   btnSide: 'right',
   started: false,
   indoor: false,
+  room: null,
+  doorBack: null,
   boxOpened: false,
   cupboardOpened: false,
 };
@@ -3361,36 +3991,49 @@ function endConversation() {
 }
 
 /* ---------------- house ---------------- */
-function enterHouse() {
-  world.setDoorOpen(true);
-  setTimeout(() => world.setDoorOpen(false), 1100);
+const ROOM_NAMES = { house: 'البيت القديم', mayor: 'بيت العمدة مارتن', bakery: 'مخبز آنا', church: 'الكنيسة', shop: 'دكان كلارا' };
+
+function roomFor(id) { return ROOMS[id] || interior; }
+
+function enterRoom(id, door) {
+  const room = roomFor(id);
+  if (!room) return;
   state.indoor = true;
-  interior.show(true);
+  state.room = id;
+  state.doorBack = door ? { x: door.pos.x, z: door.pos.z, rot: door.rot || 0 }
+    : { x: world.houseDoor.x, z: world.houseDoor.z, rot: PI / 2 };
+  room.show(true);
   world.setIndoor(true);
-  player.floorY = interior.offset.y;
-  player.bounds = (p) => interior.clampPos(p);
-  player.camBounds = (v) => interior.clampCam(v);
-  player.camDistFn = (p, dx, dz, want) => interior.camDistance(p, dx, dz, want);
+  player.floorY = room.offset.y;
+  player.bounds = (p) => room.clampPos(p);
+  player.camBounds = (v) => room.clampCam(v);
+  player.camDistFn = (p, dx, dz, want) => room.camDistance(p, dx, dz, want);
   player.noWorldCollide = true;
   player.camDist = 4.2;
   player.camPitch = 0.20;
-  const e = interior.entry;
-  player.teleport(e.x, e.z, interior.entryYaw);
-  ui.toast('البيت القديم');
-  const before = snapshotQuests();
-  story.notify('enter', 'house');
-  afterQuestChange(before);
-  if (!state.boxOpened && !story.has('q_box') && !story.done('q_box')) {
-    const b2 = snapshotQuests();
-    story.start('q_box');
-    afterQuestChange(b2);
+  const e = room.entry;
+  player.teleport(e.x, e.z, room.entryYaw);
+  ui.toast(door ? door.name : 'البيت القديم');
+  if (id === 'house') {
+    world.setDoorOpen(true);
+    setTimeout(() => world.setDoorOpen(false), 1100);
+    const before = snapshotQuests();
+    story.notify('enter', 'house');
+    afterQuestChange(before);
+    if (!state.boxOpened && !story.has('q_box') && !story.done('q_box')) {
+      const b2 = snapshotQuests();
+      story.start('q_box');
+      afterQuestChange(b2);
+    }
   }
   saveGame();
 }
 
-function exitHouse() {
+function exitRoom() {
+  const room = roomFor(state.room || 'house');
   state.indoor = false;
-  interior.show(false);
+  state.room = null;
+  room.show(false);
   world.setIndoor(false);
   player.floorY = null;
   player.bounds = null;
@@ -3399,41 +4042,24 @@ function exitHouse() {
   player.noWorldCollide = false;
   player.camDist = 5.4;
   player.camPitch = 0.24;
-  const d = world.houseDoor;
-  player.teleport(d.x + 1.5, d.z + 0.2, PI / 2);
-  world.setDoorOpen(true);
-  setTimeout(() => world.setDoorOpen(false), 1300);
+  const d = state.doorBack || { x: world.houseDoor.x, z: world.houseDoor.z, rot: PI / 2 };
+  const ox = Math.sin(d.rot) * 1.9, oz = Math.cos(d.rot) * 1.9;
+  player.teleport(d.x + ox, d.z + oz, d.rot + PI);
+  if (Math.abs(d.x - world.houseDoor.x) < 0.3 && Math.abs(d.z - world.houseDoor.z) < 0.3) {
+    world.setDoorOpen(true);
+    setTimeout(() => world.setDoorOpen(false), 1300);
+  }
   saveGame();
 }
 
-function doInteriorAction(id) {
-  if (id === 'exit') { exitHouse(); return; }
-  if (id === 'box') {
-    if (state.boxOpened) { ui.openReader('رسالة جدّي', LETTER); return; }
-    state.boxOpened = true;
-    interior.openBox();
-    Audio.chime();
-    ui.openReader('رسالة جدّي إبراهيم', LETTER);
-    const before = snapshotQuests();
-    story.flags.hasLetter = true;
-    story.notify('open', 'box');
-    afterQuestChange(before);
-    saveGame();
-    return;
-  }
-  if (id === 'cupboard') {
-    if (!story.flags.key) { ui.toast('الخزانة مقفولة. المفتاح عند العمدة مارتن.', 2600); return; }
-    if (state.cupboardOpened) { ui.openReader('مفكرة جدّي', NOTEBOOK); return; }
-    state.cupboardOpened = true;
-    interior.openCupboard();
-    Audio.chime();
-    ui.openReader('مفكرة جدّي (ناقصة)', NOTEBOOK);
-    const before = snapshotQuests();
-    story.flags.hasNotebook = true;
-    story.notify('open', 'cupboard');
-    afterQuestChange(before);
-    saveGame();
-  }
+function knock(door) {
+  Audio.footstep(false);
+  ui.toast(door.knock || 'مفيش حد جوه.', 2800);
+}
+
+function useDoor(door) {
+  if (door.room) enterRoom(door.room, door);
+  else knock(door);
 }
 
 /* ---------------- interaction ---------------- */
@@ -3445,7 +4071,7 @@ function dist2D(a, b) { return Math.hypot(a.x - b.x, a.z - b.z); }
 function currentAction() {
   if (state.indoor) {
     let best = null, bd = 1e9;
-    for (const it of interior.interactables()) {
+    for (const it of roomFor(state.room).interactables()) {
       const d = dist2D(player.pos, it.pos);
       if (d < it.r && d < bd) { bd = d; best = it; }
     }
@@ -3459,14 +4085,80 @@ function currentAction() {
   }
   const near = npcs.nearest(player.pos, 3.6);
   if (near) return { label: `تحدّث مع ${near.npc.def.name}`, run: () => startConversation(near.npc.def.id) };
-  if (world.houseNear(player.pos.x, player.pos.z) < 2.6 || dist2D(player.pos, world.houseDoor) < 5.2) {
-    return { label: 'ادخل البيت', run: enterHouse };
+  // every door in the village answers: it opens, or it tells you nobody is in
+  const dr = world.nearestDoor(player.pos, 3.6);
+  if (dr) {
+    const d = dr.door;
+    return { label: d.room ? `ادخل ${d.name}` : `اخبط على باب ${d.name}`, run: () => useDoor(d) };
   }
+  // the vegetable patch
+  const plot = farm.nearest(player.pos, 2.4);
+  if (plot) {
+    if (farm.ready(plot)) return { label: `احصد ${CROPS[plot.crop].name}`, run: () => harvestPlot(plot) };
+    if (!plot.crop) {
+      const seed = CROP_IDS.find((c) => (story.items['seed_' + c] || 0) > 0);
+      if (seed) return { label: `ازرع ${CROPS[seed].name} (${story.items['seed_' + seed]})`, run: () => plantPlot(plot, seed) };
+      return { label: 'الأرض فاضية — محتاج بذور', run: () => ui.toast('محتاج بذور. هاتها من دكان كلارا.', 2600) };
+    }
+    if (plot.water <= 0) return { label: 'اسقي الزرع', run: () => waterPlot(plot) };
+    return { label: `${CROPS[plot.crop].name} — فاضل ${farm.hoursLeft(plot)} ساعة`, run: () => ui.toast(`باقي ${farm.hoursLeft(plot)} ساعة نمو. اسقيه لما ينشف.`, 2400) };
+  }
+  if (farm.nearSack(player.pos)) return { label: 'خد بذور من الشكارة', run: takeSeeds };
   const planks = story.items.plank || 0;
   if (story.has('q_bridge') && story.step('q_bridge') === 0 && planks < 3 && dist2D(player.pos, woodpile) < 2.6) {
     return { label: `خد لوح خشب (${planks}/3)`, run: takePlank };
   }
   return null;
+}
+
+const LEDGER_TEXT = `سجل القرية — فالدهايم
+في السجل أسماء البيوت وأصحابها، وفي صفحة أخيرة خط مختلف:
+«الجسر الشرقي اتكسر ٤ مارس. الشتا كانت تقيلة السنة دي.»
+وتحت السطر ده، بخط جدّك: «البيت القديم لسه واقف. اللي يرجع هيلاقي الباب مفتوح.»
+`;
+
+const ALTAR_TEXT = `لوحة المذبح
+عليها نقش قديم بلسان القرية:
+«اللي بيدور على الطريق، الطريق بيدور عليه.»
+وتحتها أسماء من القرية، منهم اسم جدّك إبراهيم، مكتوب سنة ١٩٨٧.
+`;
+
+function plantPlot(plot, crop) {
+  if ((story.items['seed_' + crop] || 0) <= 0) return;
+  if (!farm.plantCrop(plot.i, crop)) return;
+  story.items['seed_' + crop] -= 1;
+  Audio.footstep(false);
+  ui.toast(`زرعت ${CROPS[crop].name}. اسقيه عشان يبدأ ينمو.`);
+  saveGame();
+}
+
+function waterPlot(plot) {
+  farm.water(plot.i);
+  Audio.splash(0.5);
+  ui.toast(`اتسقى. فاضل ${farm.hoursLeft(plot)} ساعة.`);
+  saveGame();
+}
+
+function harvestPlot(plot) {
+  const crop = farm.harvest(plot.i);
+  if (!crop) return;
+  story.items[crop] = (story.items[crop] || 0) + 1;
+  Audio.chime();
+  const before = snapshotQuests();
+  story.notify('harvest', crop);
+  afterQuestChange(before);
+  ui.toast(`حصّدت ${CROPS[crop].name}. تبيعه في دكان كلارا بـ ${CROPS[crop].price}.`, 3000);
+  saveGame();
+}
+
+function takeSeeds() {
+  if (state.seedDay === state.day) { ui.toast('الشكارة فاضية النهاردة. تملأ بكرة.', 2400); return; }
+  state.seedDay = state.day;
+  const c = CROP_IDS[state.day % CROP_IDS.length];
+  story.items['seed_' + c] = (story.items['seed_' + c] || 0) + 2;
+  Audio.footstep(false);
+  ui.toast(`٢ بذرة ${CROPS[c].name} من الشكارة.`, 2600);
+  saveGame();
 }
 
 function takePlank() {
@@ -3578,6 +4270,9 @@ function saveGame() {
     btnSize: state.btnSize,
     btnSide: state.btnSide,
     indoor: state.indoor,
+    room: state.room,
+    farm: farm.serialize(),
+    seedDay: state.seedDay || 0,
     boxOpened: state.boxOpened,
     cupboardOpened: state.cupboardOpened,
     chapterShown: !!state.chapterShown,
@@ -3622,6 +4317,8 @@ function startGame(continueSave) {
     story.load(savedGame.story);
     world.setClock(savedGame.hours ?? 7.4, state.day);
     player.setMode(savedGame.camMode || 'third');
+    if (savedGame.farm) farm.load(savedGame.farm);
+    state.seedDay = savedGame.seedDay || 0;
     if (savedGame.indoor) {
       state.indoor = true;
       interior.show(true);
@@ -3704,15 +4401,18 @@ function frame(now) {
     player.update(dt, busy ? { move: { x: 0, y: 0 }, look: { x: 0, y: 0 }, run: false, jump: false } : input);
   }
   npcs.update(dt, world.hours, player.pos);
-  interior.update(dt);
+  if (state.indoor) { const r = roomFor(state.room); if (r && r.update) r.update(dt); }
+  else interior.update(dt);
 
-  world.hours += dt * HOURS_PER_SEC * (busy ? 0 : 1);
+  const dHours = dt * HOURS_PER_SEC * (busy ? 0 : 1);
+  world.hours += dHours;
+  farm.update(dHours);
   if (world.hours >= 24) { world.hours -= 24; state.day++; }
   clockAcc += dt;
   if (clockAcc > 0.25) { clockAcc = 0; ui.setClock(world.hours, state.day); }
 
   world.update(dt, { camera: player.camera, playerPos: player.pos });
-  if (state.indoor) ui.setZone('البيت القديم');
+  if (state.indoor) ui.setZone(ROOM_NAMES[state.room] || 'البيت القديم');
 
   // contextual action button
   if (!busy) {
@@ -3744,7 +4444,7 @@ requestAnimationFrame(frame);
 setTimeout(() => ui.hideLoading(), 260);
 
 window.__alpine = {
-  build: 'alpine-2026-12-17T1425',
+  build: 'alpine-2026-12-17T1440',
   world, player, npcs, scene, renderer, state, ui, story, interior,
   setHour: (h) => world.setClock(h),
   start: () => startGame(!!savedGame),
@@ -3753,7 +4453,7 @@ window.__alpine = {
   teleport: (x, z, f) => player.teleport(x, z, f),
   talk: () => doAction(),
   action: () => currentAction(),
-  enterHouse, exitHouse,
+  enterRoom, exitRoom, enterHouse: () => enterRoom('house', world.doors.find((d) => d.id === 'house')), exitHouse: () => exitRoom(), farm, rooms, useDoor,
   journal: () => journalHTML(),
   freeCam: (pos, look) => { window.__alpineFreeCam = pos ? { pos, look } : null; },
 };

@@ -511,6 +511,11 @@ import * as THREE from './three.module.js';
 import { mergeGeometries } from './BufferGeometryUtils.js';
 import { GLTFLoader } from './GLTFLoader.js';
 import { clone as cloneSkinned } from './SkeletonUtils.js';
+import { EffectComposer } from './EffectComposer.js';
+import { RenderPass } from './RenderPass.js';
+import { ShaderPass } from './ShaderPass.js';
+import { UnrealBloomPass } from './UnrealBloomPass.js';
+import { OutputPass } from './OutputPass.js';
 
 /* ===== lib.js ===== */
 // Alpine Life — shared helpers: math, procedural noise, geometry builder, canvas textures.
@@ -5101,6 +5106,11 @@ class UI {
 
 
 
+
+
+
+
+
 const SAVE_KEY = 'alpine_life_save_v2';
 const OLD_KEYS = ['alpine_life_save_v1'];
 const DAY_MINUTES = 15;
@@ -5119,6 +5129,43 @@ const scene = new THREE.Scene();
 const world = new World(scene, renderer);
 const player = new Player(scene, world, { x: -6, z: 13, facing: 0.5 });
 const npcs = new NPCManager(scene, world);
+/* --- post-processing: soft bloom on the lamps plus a light colour grade --- */
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, player.camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(360, 640), 0.07, 0.22, 1.0);
+composer.addPass(bloom);
+const grade = new ShaderPass({
+  uniforms: {
+    tDiffuse: { value: null },
+    sat: { value: 1.03 },
+    contrast: { value: 1.0 },
+    lift: { value: 0.0 },
+    cool: { value: 0.015 },
+  },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `
+    uniform sampler2D tDiffuse; uniform float sat, contrast, lift, cool; varying vec2 vUv;
+    void main(){
+      vec4 c = texture2D(tDiffuse, vUv);
+      float l = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
+      c.rgb = mix(vec3(l), c.rgb, sat);
+      c.rgb = (c.rgb - 0.5) * contrast + 0.5 + lift;
+      c.rgb += vec3(-cool, 0.0, cool) * (1.0 - smoothstep(0.0, 0.55, l));
+      c.rgb = clamp(c.rgb, 0.0, 1.0);
+      gl_FragColor = c;
+    }`,
+});
+composer.addPass(grade);
+composer.addPass(new OutputPass());
+// OutputPass owns the tone mapping now; leaving it on the renderer as well double-applies it
+renderer.toneMapping = THREE.NoToneMapping;
+let usePost = true;
+function renderScene() {
+  if (!usePost) { renderer.render(scene, player.camera); return; }
+  composer.render();
+}
+
+
 const interior = new Interior(scene);
 const story = new Story();
 const rooms = {
@@ -5651,6 +5698,8 @@ function applyQuality(q) {
   world.sun.shadow.mapSize.set(qLevel >= 2 ? 2048 : 1024, qLevel >= 2 ? 2048 : 1024);
   if (world.sun.shadow.map) { world.sun.shadow.map.dispose(); world.sun.shadow.map = null; }
   world.snowEnabled = qLevel > 0;
+  usePost = qLevel > 0;
+  bloom.strength = qLevel >= 2 ? 0.09 : 0.06;
   resize();
 }
 
@@ -5672,6 +5721,7 @@ function qualityTick(dt) {
 
 /* ---------------- resize ---------------- */
 function resize() {
+  if (typeof composer !== 'undefined' && composer) composer.setSize(window.innerWidth, window.innerHeight);
   const w = window.innerWidth, h = window.innerHeight;
   renderer.setSize(w, h, false);
   player.camera.aspect = w / h;
@@ -5849,7 +5899,7 @@ function frame(now) {
     player.camera.position.set(Math.sin(t) * r, 11 + Math.sin(t * 2) * 1.2, Math.cos(t) * r + 4);
     player.camera.lookAt(0, 3.2, -2);
     world.update(dt, { camera: player.camera, playerPos: player.camera.position });
-    renderer.render(scene, player.camera);
+    renderScene();
     return;
   }
 
@@ -5896,7 +5946,7 @@ function frame(now) {
   Audio.setWind(world.snowLevel || 1, world.hours);
   Audio.ambient(dt, world.hours);
   qualityTick(dt);
-  renderer.render(scene, player.camera);
+  renderScene();
 }
 
 /* ---------------- boot ---------------- */

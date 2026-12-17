@@ -318,6 +318,26 @@ body.side-left #btnTalk { right: auto; left: calc(58px * var(--btn)); }
   #dlgText { font-size: 13px; min-height: 2.4em; }
 }
 
+/* -------- fishing -------- */
+#fishing { position: fixed; inset: 0; z-index: 40; display: flex; align-items: flex-end;
+  justify-content: center; background: rgba(6,10,16,0.45); padding: 0 12px calc(16px + env(safe-area-inset-bottom)); }
+#fishing.hidden { display: none; }
+.fsheet { width: 100%; max-width: 420px; background: rgba(18,24,34,0.94); border: 1px solid rgba(232,196,119,0.35);
+  border-radius: 20px; padding: 14px 16px 16px; color: #f4ead4; box-shadow: 0 18px 40px rgba(0,0,0,0.45); }
+.fsheet h3 { margin: 0 0 6px; font-size: 17px; color: #f0d79a; }
+#fishHint { font-size: 13px; opacity: 0.82; margin-bottom: 10px; line-height: 1.5; }
+#fishBar { position: relative; height: 34px; border-radius: 12px; background: rgba(255,255,255,0.10);
+  overflow: hidden; border: 1px solid rgba(255,255,255,0.12); }
+#fishZone { position: absolute; top: 0; bottom: 0; background: rgba(120,200,120,0.45);
+  border-left: 2px solid #9fe08f; border-right: 2px solid #9fe08f; }
+#fishMarker { position: absolute; top: -2px; bottom: -2px; width: 4px; margin-left: -2px;
+  background: #f0d79a; box-shadow: 0 0 8px rgba(240,215,154,0.9); }
+#fishInfo { display: flex; justify-content: space-between; font-size: 13px; margin: 8px 2px 12px; opacity: 0.9; }
+.frow { display: flex; gap: 10px; }
+.frow button { flex: 1; height: 52px; border-radius: 14px; font-size: 16px; font-weight: 700;
+  border: none; background: rgba(255,255,255,0.12); color: #f4ead4; }
+.frow button.primary { background: #e0b96a; color: #2a1e15; }
+
 </style>
 </head>
 <body>
@@ -360,6 +380,19 @@ body.side-left #btnTalk { right: auto; left: calc(58px * var(--btn)); }
     <h3 id="readerTitle"></h3>
     <div id="readerBody" class="paper"></div>
     <button id="readerClose" class="primary">إغلاق</button>
+  </div>
+</div>
+
+<div id="fishing" class="hidden">
+  <div class="fsheet">
+    <h3 id="fishTitle">البحيرة</h3>
+    <div id="fishHint">لما العلامة تدخل المنطقة الخضرا، دوس «اسحب».</div>
+    <div id="fishBar"><div id="fishZone"></div><div id="fishMarker"></div></div>
+    <div id="fishInfo"><span id="fishHits"></span><span id="fishMiss"></span></div>
+    <div class="frow">
+      <button id="fishBtn" class="primary">اسحب</button>
+      <button id="fishQuit">اقفل</button>
+    </div>
   </div>
 </div>
 
@@ -871,8 +904,8 @@ function heightAt(x, z) {
 const PALETTE = [
   { h: 0,  top: '#0a1526', bot: '#17263c', fog: '#16263a', sun: '#8fb4e8', sunI: 0.16, hemi: '#2a3f60', ground: '#101a28', hemiI: 0.30, amb: 0.10, star: 1.0 },
   { h: 4.6, top: '#0f1d33', bot: '#2b3a55', fog: '#2a3852', sun: '#9db6dc', sunI: 0.18, hemi: '#33465f', ground: '#1a2334', hemiI: 0.34, amb: 0.12, star: 0.85 },
-  { h: 5.8, top: '#3b4b72', bot: '#c98a6c', fog: '#b98a76', sun: '#ffb277', sunI: 0.55, hemi: '#6d7893', ground: '#4a4350', hemiI: 0.52, amb: 0.16, star: 0.25 },
-  { h: 7.2, top: '#6f9ec8', bot: '#f0d3b4', fog: '#e2d2c4', sun: '#ffd9a8', sunI: 1.55, hemi: '#bcd2e6', ground: '#8f9aa8', hemiI: 0.62, amb: 0.18, star: 0 },
+  { h: 5.8, top: '#3b4b72', bot: '#c98a6c', fog: '#b98a76', sun: '#ffb277', sunI: 0.75, hemi: '#7c88a2', ground: '#55505c', hemiI: 0.62, amb: 0.19, star: 0.25 },
+  { h: 7.2, top: '#6f9ec8', bot: '#f0d3b4', fog: '#e2d2c4', sun: '#ffd9a8', sunI: 1.95, hemi: '#c6d9ea', ground: '#9aa4b0', hemiI: 0.78, amb: 0.24, star: 0 },
   { h: 11,  top: '#4a86bd', bot: '#d6e7f1', fog: '#dfeaf2', sun: '#fff6e2', sunI: 2.45, hemi: '#cfe3f2', ground: '#9fb0be', hemiI: 0.72, amb: 0.16, star: 0 },
   { h: 15,  top: '#4f88bd', bot: '#dfe6e4', fog: '#e4e8e6', sun: '#fff0d2', sunI: 2.35, hemi: '#cbdff0', ground: '#9daebc', hemiI: 0.70, amb: 0.16, star: 0 },
   { h: 17.6, top: '#5d7fae', bot: '#f3cfa4', fog: '#e8cfb6', sun: '#ffbf7d', sunI: 1.5, hemi: '#c3cfdd', ground: '#8d8b90', hemiI: 0.60, amb: 0.17, star: 0 },
@@ -1841,8 +1874,11 @@ World.prototype.update = function (dt, ctx = {}) {
   // sun and moon direction
   const ang = (hours / 24) * TAU - PI / 2;
   const dir = this._tmp.set(Math.cos(ang) * 0.92, Math.sin(ang), 0.34).normalize();
-  u.sunDir.value.copy(dir);
   const dayF = clamp(dir.y * 4 + 0.35, 0, 1);
+  // keep the daytime sun off the horizon: at 7 in the morning a 20 degree sun left the
+  // whole valley in the house's shadow, so the morning read as night
+  if (dayF > 0.2) { dir.y = Math.max(dir.y, 0.62); dir.normalize(); }
+  u.sunDir.value.copy(dir);
   u.sunI.value = dayF;
 
   this.sun.position.copy(focus).addScaledVector(dir, 90);
@@ -2814,7 +2850,7 @@ class Room {
           g.b(c, -2.8 + i * 0.7, 1.42 + s * 0.55, -RD / 2 + 0.35, 0.34, 0.3, 0.3);
         }
       }
-      for (let i = 0; i < 3; i++) g.sl('#c9b48a', -1.6 + i * 1.0, 0.3, 0.9, 0.7, 0.6, 0.7);
+      for (let i = 0; i < 3; i++) g.sl('#c9b48a', 2.4 + (i % 2) * 0.5, 0.2, 2.0 + Math.floor(i / 2) * 0.5, 0.36, 0.34, 0.36);
       g.b('#6b4a32', 1.8, 0.4, 1.4, 1.0, 0.8, 1.0);
       this.interacts = [
         { id: 'buy_carrot', label: 'بذور جزر — ٤', pos: new THREE.Vector3(this.BASE.x - 1.7, this.BASE.y, this.BASE.z - 1.1), r: 1.7 },
@@ -3534,6 +3570,7 @@ class UI {
     this.menuOpen = false;
     this.readerOpen = false;
     this.journalOpen = false;
+    this.fishingOpen = false;
     this.bindStick();
     this.bindLook();
     this.bindButtons();
@@ -3806,8 +3843,32 @@ class UI {
   }
   closeJournal() {
     this.journalOpen = false;
+    this.fishingOpen = false;
     $('journal').classList.add('hidden');
     if (!this.dialogueOpen && !this.menuOpen && !this.readerOpen) $('lookZone').classList.remove('off');
+  }
+
+  /* -------- fishing -------- */
+  openFishing(title, hint) {
+    this.fishingOpen = true;
+    $('fishTitle').textContent = title;
+    $('fishHint').textContent = hint || 'لما العلامة تدخل المنطقة الخضرا، دوس «اسحب».';
+    $('fishing').classList.remove('hidden');
+    $('lookZone').classList.add('off');
+    this.input.move.x = 0; this.input.move.y = 0;
+  }
+  updateFishing(f) {
+    const z = $('fishZone'), m = $('fishMarker');
+    z.style.left = ((f.zone - f.zoneW / 2) * 100).toFixed(1) + '%';
+    z.style.width = (f.zoneW * 100).toFixed(1) + '%';
+    m.style.left = (f.marker * 100).toFixed(1) + '%';
+    $('fishHits').textContent = `ضربات: ${f.hits} من ٣`;
+    $('fishMiss').textContent = f.misses ? `فاتت: ${f.misses}` : '';
+  }
+  closeFishing() {
+    this.fishingOpen = false;
+    $('fishing').classList.add('hidden');
+    if (!this.dialogueOpen && !this.menuOpen && !this.readerOpen && !this.journalOpen) $('lookZone').classList.remove('off');
   }
 
   toast(text, ms = 2400) {
@@ -4444,7 +4505,7 @@ requestAnimationFrame(frame);
 setTimeout(() => ui.hideLoading(), 260);
 
 window.__alpine = {
-  build: 'alpine-2026-12-17T1440',
+  build: 'alpine-2026-12-17T1445',
   world, player, npcs, scene, renderer, state, ui, story, interior,
   setHour: (h) => world.setClock(h),
   start: () => startGame(!!savedGame),

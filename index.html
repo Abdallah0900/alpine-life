@@ -2637,7 +2637,8 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dtRaw = (now - last) / 1000;
   last = now;
-  const dt = Math.min(0.05, dtRaw);
+  // a low frame rate must not slow the walk down: allow up to 100 ms of simulation per frame
+  const dt = Math.min(0.1, dtRaw);
 
   if (!state.started) {
     // gentle orbit behind the start screen

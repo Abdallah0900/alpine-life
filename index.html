@@ -338,6 +338,8 @@ body.side-left #btnTalk { right: auto; left: calc(58px * var(--btn)); }
   border: none; background: rgba(255,255,255,0.12); color: #f4ead4; }
 .frow button.primary { background: #e0b96a; color: #2a1e15; }
 
+.jwhere { font-size: 12.5px; color: #d8b46a; margin-top: 5px; }
+
 </style>
 </head>
 <body>
@@ -2375,7 +2377,71 @@ const NPCS = [
       night: ['القرية بتنام بدري. أنا كمان.'],
     },
   },
+  {
+    id: 'ilias', name: 'إلياس', role: 'الحداد',
+    palette: { coat: '#4a3a34', coatDark: '#33251f', trouser: '#3a3128', boot: '#2a2118', hat: '#3a2a22', hatDark: '#241812', scarf: '#a8563a', mitten: '#6b4a32', skin: '#d9a273' },
+    home: 'forge',
+    schedule: [
+      { from: 0, to: 6.5, at: [12, 9.5] },
+      { from: 6.5, to: 12, at: [10.5, 7.6] },
+      { from: 12, to: 13, at: [4, -1] },
+      { from: 13, to: 19, at: [10.5, 7.6] },
+      { from: 19, to: 24, at: [12, 9.5] },
+    ],
+    lines: {
+      morning: ['أنا إلياس. الورشة بتفتح مع الشمس، والحديد ما بيستناش.', 'لو عندك حاجة مكسورة، هاتها. بس أنا باخد خشب مش كلام.'],
+      day: ['الباب اللي بيتزحلق على مهل ده مش بيتصلح بحاجة، محتاج لوحين خشب.', 'الحديد بيرد على اللي بيشتغل بإيده، مش على اللي بيتكلم كتير.'],
+      evening: ['السندان بارد دلوقتي. بكرة الصبح نكمل.', 'القرية كلها بتنام، وأنا بسمع المطر على السقف.'],
+      night: ['الورشة مقفولة. لو محتاج حاجة، تعالى بكرة.', 'الضوء اللي جوه ده مش للناس، ده للنار.'],
+    },
+  },
+  {
+    id: 'clara', name: 'كلارا', role: 'صاحبة الدكان',
+    palette: { coat: '#6a4a6a', coatDark: '#4d3550', trouser: '#33304a', boot: '#3f2d1e', hat: '#e8dcc4', hatDark: '#6a4a6a', scarf: '#a8c2d2', mitten: '#a8c2d2', skin: '#f0c8a4' },
+    home: 'shop',
+    schedule: [
+      { from: 0, to: 7.5, at: [20.5, -3] },
+      { from: 7.5, to: 19, at: [19.2, -4.6] },
+      { from: 19, to: 24, at: [20.5, -3] },
+    ],
+    lines: {
+      morning: ['صباح الخير. الدكان فتح، والبضاعة اتظبطت.', 'لو معاك محصول، أنا بشتري. لو معاك فلوس، أنا ببيع.'],
+      day: ['البذور عندي، والسمك بتمنه. اختار اللي يعجبك.', 'جدّك كان بيبيع لي كل محصوله. راجل بيعرف يزرع.'],
+      evening: ['بعد المغرب الدكان بيقفل، بس لو معاك حاجة مهمة خبط.', 'الشغل في الدكان بيعلمك حاجة واحدة: الناس بتحب السعر الواضح.'],
+      night: ['الدكان مقفول دلوقتي. تعالى الصبح.', 'أنا بحسب الحسابات بالليل، ومحدش بيحب الحسابات.'],
+    },
+  },
+  {
+    id: 'noah', name: 'نوح', role: 'الصياد',
+    palette: { coat: '#3f6b73', coatDark: '#2c4a52', trouser: '#2f3a44', boot: '#2a2118', hat: '#d8cbb4', hatDark: '#3f6b73', scarf: '#c9a24a', mitten: '#2a2118', skin: '#e0b48c' },
+    home: 'lake',
+    schedule: [
+      { from: 0, to: 5, at: [3.2, 50] },
+      { from: 5, to: 11, at: [1.6, 56.5] },
+      { from: 11, to: 14, at: [4, 48] },
+      { from: 14, to: 20, at: [1.6, 56.5] },
+      { from: 20, to: 24, at: [3.2, 50] },
+    ],
+    lines: {
+      morning: ['الصبح أحسن وقت للصيد. السمكة بتحب الضوء الضعيف.', 'الشخشيخة هناك. اقف على آخرها، والصنارة هتلاقيها مرمية.'],
+      day: ['كل سمكة ليها وقتها. التروتة الصبح، والشار بعد العصر.', 'لو العلامة دخلت المنطقة الخضرا، اسحب على طول. متستناش.'],
+      evening: ['الشلال بيعلى صوته بعد المغرب. اسمعه من هنا.', 'أنا بصطاد من عشرين سنة، ولسه بتعلم من المية.'],
+      night: ['رجعت للبيت خلاص. البحيرة بالليل مش مكان حد.', 'صوت المية في الضلمة بيبقى أعلى. ده مش خيالك.'],
+    },
+  },
 ];
+
+// a plain-language place for the journal: where this villager is right now
+const ZONE_LABEL = (x, z) => {
+  if (z > 40) return 'شاطئ البحيرة';
+  if (z > 20) return 'الطريق الجنوبي';
+  if (x < -17 && z > 6 && z < 18) return 'البيت القديم';
+  if (x < -17 && z > -10 && z < 2) return 'المخبز';
+  if (x > 17 && z > -9 && z < 2) return 'الدكان';
+  if (z < -16) return 'الكنيسة';
+  if (x > 24 && z > 10) return 'المزرعة';
+  return 'ساحة القرية';
+};
 
 class NPCManager {
   constructor(scene, world) {
@@ -2444,6 +2510,14 @@ class NPCManager {
       npc.label.visible = near > 0.02;
       npc.label.position.y = 2.35 + Math.sin(performance.now() * 0.001 + npc.pos.x) * 0.02;
     }
+  }
+
+  // where is this villager at this hour? used by the journal
+  whereIs(id, hours) {
+    const npc = this.list.find((n) => n.def.id === id);
+    if (!npc) return null;
+    const [x, z] = this.slotAt(npc.def, hours);
+    return ZONE_LABEL(x, z);
   }
 
   nearest(playerPos, maxDist = 3.4) {
@@ -2856,10 +2930,17 @@ class Room {
         { id: 'buy_carrot', label: 'بذور جزر — ٤', pos: new THREE.Vector3(this.BASE.x - 1.7, this.BASE.y, this.BASE.z - 1.1), r: 1.7 },
         { id: 'buy_potato', label: 'بذور بطاطس — ٧', pos: new THREE.Vector3(this.BASE.x - 0.3, this.BASE.y, this.BASE.z - 1.1), r: 1.7 },
         { id: 'buy_cabbage', label: 'بذور ملفوف — ١١', pos: new THREE.Vector3(this.BASE.x + 1.1, this.BASE.y, this.BASE.z - 1.1), r: 1.7 },
-        { id: 'sell', label: 'بيع المحصول', pos: new THREE.Vector3(this.BASE.x + 2.2, this.BASE.y, this.BASE.z - 1.1), r: 1.7 },
+        { id: 'clara', label: 'كلّم كلارا', pos: new THREE.Vector3(this.BASE.x + 2.2, this.BASE.y, this.BASE.z - 1.1), r: 1.9 },
       ];
     }
 
+    if (K === 'shop') {
+      g.cylLo('#6a4a6a', 2.9, 0.9, -1.9, 0.62, 1.3, 0.62);
+      g.cylLo('#4d3550', 2.9, 0.32, -1.9, 0.66, 0.62, 0.66);
+      g.sl('#f0c8a4', 2.9, 1.72, -1.9, 0.44, 0.46, 0.44);
+      g.sl('#e8dcc4', 2.9, 1.99, -1.9, 0.5, 0.16, 0.5);
+      g.sl('#a8c2d2', 2.9, 1.44, -1.72, 0.34, 0.14, 0.2);
+    }
     const mesh = new THREE.Mesh(g.build(), new THREE.MeshLambertMaterial({ map: surfaceTexture(), vertexColors: true }));
     mesh.receiveShadow = true;
     this.group.add(mesh);
@@ -3209,6 +3290,16 @@ const QUESTS = {
   q_key: { title: 'المفتاح القديم', steps: [{ t: 'قول للعمدة إن الجسر اتصلح', type: 'talk', target: 'martin' }], next: 'q_cupboard' },
   q_cupboard: { title: 'الخزانة المقفولة', steps: [{ t: 'افتح خزانة البيت بالمفتاح القديم', type: 'open', target: 'cupboard' }], next: null },
   q_bread: { title: 'رغيف لصوفي', steps: [{ t: 'وصّل الرغيف لصوفي في بيتها', type: 'talk', target: 'sophie' }], next: null, side: true },
+  q_ilias: {
+    title: 'حديدة الباب',
+    steps: [
+      { t: 'هات لوحين خشب لإلياس الحداد', type: 'collect', target: 'plank', count: 2 },
+      { t: 'سلّم اللوحين لإلياس في الورشة', type: 'deliver', target: 'ilias' },
+    ],
+    next: null, side: true,
+  },
+  q_clara: { title: 'أول محصول', steps: [{ t: 'بيع أول محصول لكلارا في الدكان', type: 'sell', target: 'clara' }], next: null, side: true },
+  q_noah: { title: 'أول سمكة', steps: [{ t: 'اصطاد سمكة من البحيرة وكلّم نوح', type: 'fish', target: 'noah' }], next: null, side: true },
 };
 
 // ---- conversations ----
@@ -3382,7 +3473,89 @@ const CONVERSATIONS = {
     }
     return { start: 'a', nodes: { a: { text: 'صوفي: أهلاً. أنا صوفي. لو احتجت حاجة من المكتبة، هي مقفولة بس الكتب لسه جوه.', end: true } } };
   },
+  ilias: (st) => {
+    if (st.done('q_ilias')) {
+      return { start: 'a', nodes: { a: { text: 'إلياس: الباب بقى بيتزحلق ناعم. لو سمعت صوت صرير تاني، أنا هنا.', end: true } } };
+    }
+    if (st.has('q_ilias')) {
+      const planks = st.items.plank || 0;
+      if (planks >= 2) {
+        return { start: 'a', nodes: {
+          a: { text: 'إلياس: لوحين خشب؟ أيوه ده اللي محتاجه. هاتهم.', choices: [
+            { text: 'اتفضل، اللوحين.', goto: 'b', effect: 'handover:plank|2|ilias' },
+            { text: 'استنى، محتاجهم حاجة تانية.', goto: 'c' } ] },
+          b: { text: 'إلياس: تمام. الباب هيبقى زي الجديد. ولو احتجت حديد في يوم، أنا في الورشة من الصبح.', end: true },
+          c: { text: 'إلياس: خد وقتك. الورشة مفتوحة.', end: true } } };
+      }
+      return { start: 'a', nodes: { a: { text: `إلياس: لسه محتاج لوحين خشب. معاك ${planks}. كومة الحطب عند المخبز.`, end: true } } };
+    }
+    return { start: 'a', nodes: {
+      a: { text: 'إلياس: أنا إلياس، الحداد. بسمع صوت الباب بتاع البيت القديم من هنا، بيتزحلق على مهل.', choices: [
+        { text: 'تقدر تصلحه؟', goto: 'b' },
+        { text: 'إيه أخبار القرية؟', goto: 'c' } ] },
+      b: { text: 'إلياس: الباب محتاج لوحين خشب. جيبهم من كومة الحطب اللي عند المخبز، وأنا أركّبهم.', choices: [
+        { text: 'ماشي، هجيبهم.', goto: 'd', effect: 'start:q_ilias' },
+        { text: 'مش دلوقتي.', goto: 'e' } ] },
+      c: { text: 'إلياس: القرية زي السندان. باردة من بره، وسخنة من جوه. محدش بيقول اللي في نفسه.', next: 'b' },
+      d: { text: 'إلياس: خد بالك وانت بتشيلهم، الخشب القديم بيتكسر بسرعة.', end: true },
+      e: { text: 'إلياس: تمام. الباب مش هيهرب.', end: true } } };
+  },
+
+  clara: (st) => {
+    const has = ['carrot', 'potato', 'cabbage'].some((c) => (st.items[c] || 0) > 0) || (st.items.fish || 0) > 0;
+    if (!st.has('q_clara') && !st.done('q_clara')) {
+      return { start: 'a', nodes: {
+        a: { text: 'كلارا: أهلاً بيك في الدكان. أنا كلارا. جدّك كان بيبيع لي كل محصوله، وأنا بدفع السعر من غير فصال.', choices: [
+          { text: 'عايز أبيع محصول.', goto: 'b', effect: 'start:q_clara' },
+          { text: 'إيه اللي عندك للبيع؟', goto: 'c' } ] },
+        b: { text: has ? 'كلارا: هات اللي معاك. البذور في الرفوف، والبيع عند الكاونتر.' : 'كلارا: لسه مفيش محصول معاك. خد بذور من الرفوف، ازرع في الأرض ورا البيت، وتعالى.', choices: has
+          ? [{ text: 'بيع اللي معايا.', goto: 'd', effect: 'sellall' }, { text: 'مش دلوقتي.', goto: 'e' }]
+          : [{ text: 'تمام، هجيب بذور.', goto: 'e' }] },
+        c: { text: 'كلارا: بذور جزر وبطاطس وملفوف. وبشتري كل حاجة تطلع من الأرض أو من البحيرة.', next: 'a' },
+        d: { text: 'كلارا: اتفقنا. الباقي عندك في الشنطة.', end: true },
+        e: { text: 'كلارا: خد وقتك. الدكان مفتوح للظهر.', end: true } } };
+    }
+    return { start: 'a', nodes: {
+      a: { text: 'كلارا: أهلاً تاني. تحب تبيع اللي معاك، ولا تشتري بذور؟', choices: [
+        { text: 'بيع المحصول.', goto: 'b', effect: 'sellall' },
+        { text: 'أشتري بذور.', goto: 'c' } ] },
+      b: { text: 'كلارا: اتباع. فلوسك في جيبك.', end: true },
+      c: { text: 'كلارا: البذور على الرفوف جنبك — جزر وبطاطس وملفوف. دوس عليها.', end: true } } };
+  },
+
+  noah: (st) => {
+    if (st.done('q_noah')) {
+      return { start: 'a', nodes: {
+        a: { text: 'نوح: شفتك بتصطاد. مش وحش. البحيرة دي بتدي اللي بيستنى.', choices: [
+          { text: 'إيه أحسن وقت للصيد؟', goto: 'b' },
+          { text: 'في حاجة في الشلال؟', goto: 'c' } ] },
+        b: { text: 'نوح: الصبح بدري وبعد العصر. في النص الشمس عالية والسمكة بتنزل تحت.', end: true },
+        c: { text: 'نوح: الشلال؟ المية بتحكي لكل واحد حاجة. جدّك كان بيقف عنده بالساعات.', end: true } } };
+    }
+    if (st.has('q_noah')) {
+      if ((st.items.fish || 0) > 0) {
+        return { start: 'a', nodes: {
+          a: { text: 'نوح: طلّعت سمكة؟ ورّيني.', choices: [
+            { text: 'أيوه، أول واحدة.', goto: 'b', effect: 'advance:q_noah' },
+            { text: 'لسه بدرب.', goto: 'c' } ] },
+          b: { text: 'نوح: كويس. الصياد اللي بيصطاد مرة، بيفضل صياد. لو عايز تبيعها، كلارا في الدكان.', end: true },
+          c: { text: 'نوح: خد وقتك. العلامة الخضرا هي كل الحكاية.', end: true } } };
+      }
+      return { start: 'a', nodes: { a: { text: 'نوح: الصنارة على الشخشيخة. اقف على آخرها واضغط «ارمي الصنارة».', end: true } } };
+    }
+    return { start: 'a', nodes: {
+      a: { text: 'نوح: أنا نوح. بصطاد في البحيرة دي من قبل ما تتولد. أنت اللي ورث بيت الحاج إبراهيم؟', choices: [
+        { text: 'أيوه. إيه اللي في البحيرة؟', goto: 'b' },
+        { text: 'إيه صوت الشلال ده؟', goto: 'c' } ] },
+      b: { text: 'نوح: تروتة وكارب وشار، وسمكة دهبية بيشوفها واحد في السنة. الصنارة مرمية على الشخشيخة — جرّب.', choices: [
+        { text: 'هجرب.', goto: 'd', effect: 'start:q_noah' },
+        { text: 'مش دلوقتي.', goto: 'e' } ] },
+      c: { text: 'نوح: الشلال بيغذي البحيرة. لو قربت منه، صوته بيعلى لحد ما تحس بالرش على وشك.', next: 'b' },
+      d: { text: 'نوح: لما العلامة تدخل المنطقة الخضرا، اسحب. تلات ضربات وتطلع.', end: true },
+      e: { text: 'نوح: البحيرة مستنياك.', end: true } } };
+  },
 };
+
 
 // ---- the story engine ----
 class Story {
@@ -3449,6 +3622,12 @@ class Story {
     if (kind === 'start') this.start(arg);
     else if (kind === 'advance') this._advance(arg);
     else if (kind === 'deliver') { this.takeItem('plank', 3); this.notify('deliver', arg); }
+    else if (kind === 'handover') {
+      const [item, n, npc] = arg.split('|');
+      this.notify('collect', item);   // in case the "bring me N" step is still open
+      this.takeItem(item, +n || 1);
+      this.notify('deliver', npc);
+    }
     else if (kind === 'flag') this.flags[arg] = true;
     else if (kind === 'give') { if (arg === 'bread') this.items.bread = 1; if (arg === 'key') this.flags.key = true; }
     else if (kind === 'chapter') this.chapterDone = true;
@@ -4091,7 +4270,18 @@ function journalHTML() {
   if (log) h += `<div class="jrow"><span>دفتر الصيد</span><b>${log}</b></div>`;
   h += '</div>';
   if (active.length) {
-    h += active.map((id) => `<div class="jitem"><div class="jt">${QUESTS[id].title}</div><div class="jo">${story.objective(id)}</div></div>`).join('');
+    h += active.map((id) => {
+      const q = QUESTS[id];
+      const st = story.quests[id];
+      const step = q.steps[Math.min(st ? st.step : 0, q.steps.length - 1)] || {};
+      let where = '';
+      if (step.type === 'talk' || step.type === 'deliver' || step.type === 'sell' || step.type === 'fish') {
+        const npc = npcs.list.find((n) => n.def.id === step.target);
+        const place = npcs.whereIs(step.target, world.hours);
+        if (npc && place) where = `<div class="jwhere">فين: ${npc.def.name} — ${place}</div>`;
+      }
+      return `<div class="jitem"><div class="jt">${q.title}</div><div class="jo">${story.objective(id)}</div>${where}</div>`;
+    }).join('');
   } else {
     h += '<div class="jempty">مفيش مهام شغالة دلوقتي. اتكلم مع الناس في الساحة.</div>';
   }
@@ -4107,6 +4297,7 @@ let convo = null;
 
 function applyEffect(effect) {
   if (!effect) return;
+  if (effect === 'sellall') { sellAll(); return; }
   const before = snapshotQuests();
   story.effect(effect);
   afterQuestChange(before);
@@ -4346,6 +4537,7 @@ function strikeRod() {
     ui.closeFishing();
     const before = snapshotQuests();
     story.notify('fish', f);
+    story.notify('fish', 'noah');
     afterQuestChange(before);
     ui.toast(`طلّعت ${FISH[f].name}! بتبيعها في الدكان بـ ${FISH[f].price}.`, 3200);
     saveGame();
@@ -4427,6 +4619,7 @@ function doInteriorAction(id) {
     return;
   }
   if (id === 'sell') { sellAll(); return; }
+  if (id === 'clara') { startConversation('clara'); return; }
 }
 
 function sellAll() {
@@ -4440,6 +4633,9 @@ function sellAll() {
   if (f > 0) { total += f * 15; parts.push(`سمك ×${f}`); story.items.fish = 0; }
   if (!total) { ui.toast('مفيش حاجة تتبيع. احصد أو اصطاد الأول.', 2600); return; }
   story.items.coins = (story.items.coins || 0) + total;
+  const qb = snapshotQuests();
+  story.notify('sell', 'clara');
+  afterQuestChange(qb);
   Audio.chime();
   ui.toast(`بعت ${parts.join(' · ')} بـ ${total} عملة. معاك ${story.items.coins}.`, 3400);
   saveGame();
@@ -4769,7 +4965,7 @@ requestAnimationFrame(frame);
 setTimeout(() => ui.hideLoading(), 260);
 
 window.__alpine = {
-  build: 'alpine-2026-12-17T1545',
+  build: 'alpine-2026-12-17T1620',
   world, player, npcs, scene, renderer, state, ui, story, interior, fishing, farm,
   castRod, strikeRod, journal: () => journalHTML(),
   setHour: (h) => world.setClock(h),

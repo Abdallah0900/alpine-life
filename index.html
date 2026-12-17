@@ -339,6 +339,9 @@ body.side-left #btnTalk { right: auto; left: calc(58px * var(--btn)); }
 .frow button.primary { background: #e0b96a; color: #2a1e15; }
 
 .jwhere { font-size: 12.5px; color: #d8b46a; margin-top: 5px; }
+.jinv { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+.jrow { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 14px; color: #cfd8e4; }
+.jrow b { color: #f2d79a; font-weight: 700; }
 
 </style>
 </head>
@@ -4969,7 +4972,7 @@ requestAnimationFrame(frame);
 setTimeout(() => ui.hideLoading(), 260);
 
 window.__alpine = {
-  build: 'alpine-2026-12-17T1625',
+  build: 'alpine-2026-12-17T1630',
   world, player, npcs, scene, renderer, state, ui, story, interior, fishing, farm,
   castRod, strikeRod, journal: () => journalHTML(),
   setHour: (h) => world.setClock(h),

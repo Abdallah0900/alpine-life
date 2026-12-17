@@ -1379,6 +1379,7 @@ World.prototype.buildVillage = function () {
   ];
   for (const o of B) {
     chalet.call(this, g, glow, o);
+    if (o.id === 'house') this.houseDef = o;
     if (o.signMesh) this.signMeshes.push(o.signMesh);
   }
   const ch = church.call(this, g, glow, { x: 0, z: -28 });
@@ -1474,6 +1475,27 @@ World.prototype.buildVillage = function () {
 
   // the old house door, where the player walks in
   this.houseDoor = new THREE.Vector3(-17.4, 0, 12);
+  this.houseRotY = PI / 2;
+  this.doorOpen = 0;
+  this.doorOpenTarget = 0;
+  {
+    const pivot = new THREE.Group();
+    pivot.position.set(this.houseDoor.x, 0, this.houseDoor.z + 0.55);
+    pivot.rotation.y = this.houseRotY;
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.05, 0.12),
+      new THREE.MeshLambertMaterial({ color: '#5a3d2a' }));
+    panel.position.set(0.55, 0.72 + 1.02, 0);
+    panel.castShadow = false; panel.receiveShadow = true;
+    pivot.add(panel);
+    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.1),
+      new THREE.MeshLambertMaterial({ color: '#c9a558' }));
+    handle.position.set(0.98, 0.72 + 1.0, 0.1);
+    pivot.add(handle);
+    pivot.rotation.y = this.houseRotY;
+    this.doorPivot = pivot;
+    this.doorPanel = panel;
+    this.scene.add(pivot);
+  }
 
   // the little footbridge on the east path, broken until Lukas repairs it
   this.bridgePlanks = [];
@@ -1739,9 +1761,35 @@ World.prototype.update = function (dt, ctx = {}) {
 
   // water shimmer
   if (this.waterMesh) this.waterMesh.material.map.offset.x = (this.waterMesh.material.map.offset.x + dt * 0.01) % 1;
+
+  // the old house door: swings when someone walks in, and a label when you are near
+  if (this.doorPivot) {
+    this.doorOpen = lerp(this.doorOpen, this.doorOpenTarget, clamp(dt * 7, 0, 1));
+    this.doorPivot.rotation.y = this.houseRotY - this.doorOpen * PI * 0.62;
+    const dd = Math.hypot(focus.x - this.houseDoor.x, focus.z - this.houseDoor.z);
+    const glow = this.indoor ? 0 : clamp((9 - dd) / 4, 0, 1) * (0.55 + 0.45 * Math.sin(performance.now() * 0.003));
+    if (this.doorPanel) this.doorPanel.material.emissive.setRGB(glow * 0.26, glow * 0.16, glow * 0.05);
+  }
 };
 
 // resolve a circle against the static colliders (used by the player and NPCs)
+World.prototype.setDoorOpen = function (on) {
+  this.doorOpenTarget = on ? 1 : 0;
+};
+
+// distance from a point to the old house footprint (0 when the point is inside it)
+World.prototype.houseNear = function (x, z) {
+  const o = this.houseDef;
+  if (!o) return 99;
+  const rot = o.rotY || 0;
+  const ca = Math.cos(-rot), sa = Math.sin(-rot);
+  const dx = x - o.x, dz = z - o.z;
+  const lx = dx * ca - dz * sa, lz = dx * sa + dz * ca;
+  const ox = Math.max(Math.abs(lx) - o.w / 2, 0);
+  const oz = Math.max(Math.abs(lz) - o.d / 2, 0);
+  return Math.hypot(ox, oz);
+};
+
 World.prototype.resolve = function (x, z, radius) {
   let nx = x, nz = z;
   for (const c of this.colliders) {
@@ -3314,6 +3362,8 @@ function endConversation() {
 
 /* ---------------- house ---------------- */
 function enterHouse() {
+  world.setDoorOpen(true);
+  setTimeout(() => world.setDoorOpen(false), 1100);
   state.indoor = true;
   interior.show(true);
   world.setIndoor(true);
@@ -3350,7 +3400,9 @@ function exitHouse() {
   player.camDist = 5.4;
   player.camPitch = 0.24;
   const d = world.houseDoor;
-  player.teleport(d.x + 1.4, d.z + 0.4, -PI / 2);
+  player.teleport(d.x + 1.5, d.z + 0.2, PI / 2);
+  world.setDoorOpen(true);
+  setTimeout(() => world.setDoorOpen(false), 1300);
   saveGame();
 }
 
@@ -3407,7 +3459,9 @@ function currentAction() {
   }
   const near = npcs.nearest(player.pos, 3.6);
   if (near) return { label: `تحدّث مع ${near.npc.def.name}`, run: () => startConversation(near.npc.def.id) };
-  if (dist2D(player.pos, world.houseDoor) < 2.8) return { label: 'ادخل البيت', run: enterHouse };
+  if (world.houseNear(player.pos.x, player.pos.z) < 2.6 || dist2D(player.pos, world.houseDoor) < 5.2) {
+    return { label: 'ادخل البيت', run: enterHouse };
+  }
   const planks = story.items.plank || 0;
   if (story.has('q_bridge') && story.step('q_bridge') === 0 && planks < 3 && dist2D(player.pos, woodpile) < 2.6) {
     return { label: `خد لوح خشب (${planks}/3)`, run: takePlank };
@@ -3590,8 +3644,8 @@ function startGame(continueSave) {
     story.start('q_home');
     world.setClock(7.4, 1);
     player.setMode('third');
-    player.teleport(-6, 13, 0.5);
-    setTimeout(() => ui.toast('أهلاً بيك في فالدهايم. البيت القديم قدامك.', 3200), 600);
+    player.teleport(-6, 13, PI / 2);
+    setTimeout(() => ui.toast('أهلاً بيك في فالدهايم. البيت القديم قدامك — امشي ناحيته ولمّا يظهر زرار «ادخل البيت» دوس عليه.', 4200), 600);
   }
   world.setBridgeRepaired(story.done('q_bridge'));
   ui.setQualityUI(state.quality);
@@ -3690,7 +3744,7 @@ requestAnimationFrame(frame);
 setTimeout(() => ui.hideLoading(), 260);
 
 window.__alpine = {
-  build: 'alpine-2026-12-17T1408',
+  build: 'alpine-2026-12-17T1425',
   world, player, npcs, scene, renderer, state, ui, story, interior,
   setHour: (h) => world.setClock(h),
   start: () => startGame(!!savedGame),

@@ -1062,8 +1062,9 @@ function prop(key, x, z, rotY, height, y = 0) {
 /* ------------------------------------------------------------------ */
 
 const CHAR_FILES = {
-  male: 'char__casual_male',
-  female: 'char__casual_female',
+  male: 'char__worker_male',
+  female: 'char__casual2_female',
+  formal: 'char__old_classy_male',
 };
 const charCache = new Map();
 const charInflight = new Map();
@@ -1086,14 +1087,14 @@ function loadCharacter(kind) {
   return p;
 }
 
-const C = (hex) => new THREE.Color(hex).convertSRGBToLinear();
+const C = (hex, lift = 0.38) => new THREE.Color(hex).lerp(new THREE.Color(0xffffff), lift).convertSRGBToLinear();
 
 // Swap the hand-built rig for the animated model once it arrives. The rig keeps the same
 // interface, so the player and every villager animate with real skeletons and keep their
 // own palette: coat, trousers, skin, hair.
 function attachCharacter(rig, pal, opts = {}) {
   if (opts.player) return rig;
-  const kind = opts.female ? 'female' : 'male';
+  const kind = opts.formal ? 'formal' : (opts.female ? 'female' : 'male');
   const build = (g) => {
     if (!g || rig.gltf) return;
     const inst = cloneSkinned(g.scene);
@@ -1104,28 +1105,33 @@ function attachCharacter(rig, pal, opts = {}) {
     inst.scale.setScalar(s);
     inst.position.y = -box.min.y * s;
     const cols = {
-      skin: C(pal.skin || '#e8b48c'),
-      face: C(pal.skin || '#e8b48c').multiplyScalar(1.06),
-      shirt: C(pal.coat || '#3f6b73'),
-      pants: C(pal.trouser || '#2f3542'),
-      belt: C(pal.coatDark || '#2f5158'),
-      hair: C(pal.hair || '#3a2a20').multiplyScalar(1.9),
+      skin: C(pal.skin || '#e8b48c', 0.12),
+      face: C(pal.skin || '#e8b48c', 0.18),
+      shirt: C(pal.coat || '#3f6b73', 0.34),
+      pants: C(pal.trouser || '#2f3542', 0.3),
+      belt: C(pal.coatDark || '#2f5158', 0.26),
+      hair: C(pal.hair || '#3a2a20', 0.3),
     };
     inst.traverse((o) => {
       if (!o.isMesh) return;
-      const name = (o.material && o.material.name ? o.material.name : '').toLowerCase();
+      const nm = (o.material && o.material.name ? o.material.name : '').toLowerCase();
+      const own = o.material && o.material.color ? o.material.color.clone() : new THREE.Color(0xcccccc);
       let col = null;
-      if (name.indexOf('skin') >= 0) col = cols.skin;
-      else if (name.indexOf('face') >= 0) col = cols.face;
-      else if (name.indexOf('shirt') >= 0) col = cols.shirt;
-      else if (name.indexOf('pant') >= 0) col = cols.pants;
-      else if (name.indexOf('belt') >= 0) col = cols.belt;
-      else if (name.indexOf('hair') >= 0) col = cols.hair;
-      // lift the cloth out of shadow: dark palette colours read as black on a phone
-      const base = (col || (o.material.color ? o.material.color.clone() : new THREE.Color(0xcccccc))).clone();
-      const lit = base.clone().multiplyScalar(1.5);
+      if (nm.indexOf('skin') >= 0) col = cols.skin;
+      else if (nm.indexOf('face') >= 0) col = cols.face;
+      else if (nm.indexOf('hair') >= 0) col = cols.hair;
+      else if (nm.indexOf('belt') >= 0) col = cols.belt;
+      else if (nm.indexOf('pant') >= 0 || nm.indexOf('trouser') >= 0 || nm.indexOf('leg') >= 0 || nm.indexOf('jean') >= 0) col = cols.pants;
+      else if (nm.indexOf('shoe') >= 0 || nm.indexOf('boot') >= 0 || nm.indexOf('sneak') >= 0) col = cols.belt;
+      else if (nm.indexOf('shirt') >= 0 || nm.indexOf('top') >= 0 || nm.indexOf('suit') >= 0 || nm.indexOf('coat') >= 0 || nm.indexOf('jacket') >= 0 || nm.indexOf('vest') >= 0) col = cols.shirt;
+      if (!col) {
+        // anything else: keep the model's own colour, but never leave the cast in black
+        const lum = 0.2126 * own.r + 0.7152 * own.g + 0.0722 * own.b;
+        col = lum < 0.12 ? cols.shirt : own;
+      }
+      const lit = col.clone().multiplyScalar(1.15);
       lit.r = Math.min(lit.r, 0.95); lit.g = Math.min(lit.g, 0.95); lit.b = Math.min(lit.b, 0.95);
-      const m = new THREE.MeshLambertMaterial({ color: lit, emissive: base.clone().multiplyScalar(0.2) });
+      const m = new THREE.MeshLambertMaterial({ color: lit, emissive: col.clone().multiplyScalar(0.22) });
       o.material = m;
       o.castShadow = true;
       o.receiveShadow = false;
@@ -1360,7 +1366,7 @@ function createCharacter(p = {}) {
   }
 
   const rig = { group: root, body, head, torso, armL, armR, handR, legL, legR, update, palette: pal, gltf: null };
-  attachCharacter(rig, pal, { female: !!p.female, player: !!p.player });
+  attachCharacter(rig, pal, { female: !!p.female, player: !!p.player, formal: !!p.formal });
   return rig;
 }
 
@@ -2971,7 +2977,7 @@ const NPCS = [
     },
   },
   {
-    id: 'martin', name: 'مارتن', role: 'عمدة القرية',
+    id: 'martin', name: 'مارتن', role: 'عمدة القرية', formal: true,
     palette: { coat: '#2f3a52', coatDark: '#212a3c', trouser: '#2a2f3a', boot: '#2a2118', hat: '#2a2a32', hatDark: '#1a1a20', scarf: '#c9a24a', mitten: '#2a2118', skin: '#e0b48c' },
     look: { beard: true, hairStyle: 'bald', height: 1.01, prop: 'chain', brow: '#6a6a72' },
     home: 'mayor',
@@ -3104,7 +3110,7 @@ class NPCManager {
     const R = mulberry(31);
     for (const def of NPCS) {
       if (def.indoorOnly) continue;   // Clara lives at her counter inside the shop
-      const char = createCharacter(Object.assign({ female: !!def.female }, def.palette, def.look || {}));
+      const char = createCharacter(Object.assign({ female: !!def.female, formal: !!def.formal }, def.palette, def.look || {}));
       const hh = (def.look && def.look.height) || 1;
       if (hh !== 1) char.group.scale.setScalar(hh);
       scene.add(char.group);
@@ -5908,7 +5914,7 @@ requestAnimationFrame(frame);
 setTimeout(() => ui.hideLoading(), 260);
 
 window.__alpine = {
-  build: 'alpine-2026-12-17T2310',
+  build: 'alpine-2026-12-17T2320',
   world, player, npcs, scene, renderer, state, ui, story, interior, fishing, farm, mapView, activeTarget, placeNameAt, assets,
   castRod, strikeRod, journal: () => journalHTML(),
   setHour: (h) => world.setClock(h),

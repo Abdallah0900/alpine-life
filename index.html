@@ -1887,7 +1887,7 @@ World.prototype.update = function (dt, ctx = {}) {
   this.sun.target.updateMatrixWorld();
   this.sun.color.copy(pal.sun);
   this.sun.intensity = pal.sunI;
-  this.moon.position.copy(focus).add(new THREE.Vector3(-dir.x * 70, 60, -dir.z * 70));
+  this.moon.position.set(focus.x - dir.x * 70, focus.y + 60, focus.z - dir.z * 70);
   this.moon.intensity = (1 - dayF) * 0.22;
 
   this.hemi.color.copy(pal.hemi);
@@ -4769,7 +4769,7 @@ requestAnimationFrame(frame);
 setTimeout(() => ui.hideLoading(), 260);
 
 window.__alpine = {
-  build: 'alpine-2026-12-17T1530',
+  build: 'alpine-2026-12-17T1545',
   world, player, npcs, scene, renderer, state, ui, story, interior, fishing, farm,
   castRod, strikeRod, journal: () => journalHTML(),
   setHour: (h) => world.setClock(h),

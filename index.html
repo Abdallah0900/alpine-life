@@ -1974,7 +1974,8 @@ class Player {
     this.speed = 0;
     this.vy = 0;
     this.onGround = true;
-    if (facing != null) { this.facing = facing; this.camYaw = facing; }
+    // the facing argument is the camera's direction: the character faces away from it
+    if (facing != null) { this.camYaw = facing; this.facing = facing + PI; }
     this.group.position.copy(this.pos);
     this.camPos.set(0, 0, 0);
     this.updateCamera(0.016);
@@ -2203,7 +2204,7 @@ class NPCManager {
 
 
 const BASE = new THREE.Vector3(0, -60, 0);
-const W = 7.0, D = 6.2, H = 2.9;          // room footprint
+const W = 7.0, D = 6.2, H = 3.2;          // room footprint
 
 class Interior {
   constructor(scene) {
@@ -2229,14 +2230,14 @@ class Interior {
     }
     // walls: horizontal log courses
     const logCols = ['#5a3f2a', '#63472f', '#553b27'];
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < 10; i++) {
       const y = 0.16 + i * 0.32;
       g.b(logCols[i % 3], 0, y, -D / 2 - 0.06, W + 0.2, 0.32, 0.14);       // back
       g.b(logCols[(i + 1) % 3], -W / 2 - 0.06, y, 0, 0.14, 0.32, D);        // left
       g.b(logCols[(i + 2) % 3], W / 2 + 0.06, y, 0, 0.14, 0.32, D);         // right
     }
     // front wall with a doorway
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < 10; i++) {
       const y = 0.16 + i * 0.32;
       g.b(logCols[i % 3], -W / 4 - 0.55, y, D / 2 + 0.06, W / 2 - 1.1, 0.32, 0.14);
       g.b(logCols[(i + 1) % 3], W / 4 + 0.55, y, D / 2 + 0.06, W / 2 - 1.1, 0.32, 0.14);
@@ -2245,7 +2246,7 @@ class Interior {
     g.b('#3f2d1e', -0.72, 1.1, D / 2 + 0.08, 0.16, 2.2, 0.2);
     g.b('#3f2d1e', 0.72, 1.1, D / 2 + 0.08, 0.16, 2.2, 0.2);
     g.b('#3f2d1e', 0, 2.24, D / 2 + 0.08, 1.6, 0.18, 0.2);
-    g.b('#5a3d2a', -0.66, 1.05, D / 2 + 0.5, 0.1, 2.1, 1.0, 0.9);   // door swung open
+    g.b('#5a3d2a', -0.66, 1.05, D / 2 + 0.55, 0.1, 2.1, 1.0, -0.95);   // door swung open, outward
     // ceiling and beams
     g.b('#4a3322', 0, H, 0, W + 0.3, 0.14, D + 0.3);
     for (let i = -1; i <= 1; i++) g.b('#3f2d1e', i * 2.2, H - 0.16, 0, 0.22, 0.22, D);
@@ -2370,7 +2371,7 @@ class Interior {
   get offset() { return BASE; }
 
   // where the player stands when walking in
-  get entry() { return new THREE.Vector3(BASE.x, BASE.y, BASE.z + 1.5); }
+  get entry() { return new THREE.Vector3(BASE.x, BASE.y, BASE.z - 0.3); }
 
   interactables() {
     return [
@@ -2400,7 +2401,7 @@ class Interior {
   clampCam(v) {
     v.x = clamp(v.x, BASE.x - W / 2 + 0.45, BASE.x + W / 2 - 0.45);
     v.z = clamp(v.z, BASE.z - D / 2 + 0.45, BASE.z + D / 2 - 0.45);
-    v.y = clamp(v.y, BASE.y + 0.5, BASE.y + H - 0.2);
+    v.y = clamp(v.y, BASE.y + 0.5, BASE.y + H - 0.55);
     return v;
   }
 
@@ -3311,10 +3312,10 @@ function enterHouse() {
   player.bounds = (p) => interior.clampPos(p);
   player.camBounds = (v) => interior.clampCam(v);
   player.camDistFn = (p, dx, dz, want) => interior.camDistance(p, dx, dz, want);
-  player.camDist = 3.2;
-  player.camPitch = 0.34;
+  player.camDist = 2.8;
+  player.camPitch = 0.22;
   const e = interior.entry;
-  player.teleport(e.x, e.z, PI);
+  player.teleport(e.x, e.z, 0);
   ui.toast('البيت القديم');
   const before = snapshotQuests();
   story.notify('enter', 'house');
@@ -3566,10 +3567,10 @@ function startGame(continueSave) {
       player.bounds = (p) => interior.clampPos(p);
       player.camBounds = (v) => interior.clampCam(v);
       player.camDistFn = (p, dx, dz, want) => interior.camDistance(p, dx, dz, want);
-      player.camDist = 3.2;
-      player.camPitch = 0.34;
+      player.camDist = 2.8;
+      player.camPitch = 0.22;
   player.camBounds = (v) => interior.clampCam(v);
-      player.teleport(savedGame.x ?? interior.entry.x, savedGame.z ?? interior.entry.z, savedGame.facing ?? PI);
+      player.teleport(savedGame.x ?? interior.entry.x, savedGame.z ?? interior.entry.z, savedGame.facing ?? 0);
     } else {
       player.teleport(savedGame.x ?? -6, savedGame.z ?? 13, savedGame.facing ?? 0.5);
     }

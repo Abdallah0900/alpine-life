@@ -345,6 +345,31 @@ body.side-left #btnTalk { right: auto; left: calc(58px * var(--btn)); }
 
 #journal, #reader, #dlg, #menu { background: rgba(14, 21, 30, 0.97); }
 
+#mapScreen {
+  position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column;
+  background: rgba(9, 15, 21, 0.97); padding: calc(10px + env(safe-area-inset-top)) 12px 12px;
+}
+#mapScreen.hidden { display: none; }
+#mapHead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+#mapTitle { font-size: 17px; font-weight: 700; color: #f2d79a; }
+#mapClose {
+  width: 38px; height: 38px; border-radius: 12px; border: 1px solid rgba(240,225,190,0.28);
+  background: rgba(20,30,42,0.9); color: #f0e6d2; display: grid; place-items: center;
+}
+#mapClose svg { width: 18px; height: 18px; }
+#mapCanvas { flex: 1; width: 100%; border-radius: 16px; border: 1px solid rgba(240,225,190,0.18); touch-action: none; }
+#mapHint { margin-top: 8px; font-size: 12px; color: #b9c6d4; text-align: center; }
+#compass {
+  position: fixed; top: calc(78px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 8px; border-radius: 999px;
+  background: rgba(12, 20, 28, 0.78); border: 1px solid rgba(240,180,60,0.45); z-index: 22;
+}
+#compass.hidden { display: none; }
+#compassArrow { width: 26px; height: 26px; transition: transform 0.08s linear; }
+#compassText { display: flex; flex-direction: column; line-height: 1.1; }
+#compassDist { font-size: 13px; color: #f2d79a; }
+#compassPlace { font-size: 10.5px; color: #b9c6d4; }
+
 </style>
 </head>
 <body>
@@ -359,6 +384,7 @@ body.side-left #btnTalk { right: auto; left: calc(58px * var(--btn)); }
   </div>
   <div id="zoneLabel">ساحة القرية</div>
   <button id="btnJournal" aria-label="المفكرة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v14.5H6.5A2.5 2.5 0 0 0 4 20V5.5z"/><path d="M4 20a2.5 2.5 0 0 1 2.5-2.5H19V21H6.5A2.5 2.5 0 0 1 4 20z"/><path d="M8 7.5h7"/><path d="M8 11h4.5"/></svg></button>
+  <button id="btnMap" aria-label="الخريطة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4.5 3.5 6.6v13L9 17.4l6 2.1 5.5-2.1v-13L15 6.6 9 4.5z"/><path d="M9 4.5v12.9"/><path d="M15 6.6v12.9"/></svg></button>
   <button id="btnMenu" aria-label="القائمة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/></svg></button>
 </div>
 
@@ -453,6 +479,21 @@ body.side-left #btnTalk { right: auto; left: calc(58px * var(--btn)); }
     <button id="btnContinue" class="ghost hidden">أكمل من حيث توقفت</button>
     <div class="hintStart">عصا التحكم على الشمال للمشي · اسحب بإصبعك لتدوير الكاميرا · على اليمين: نطة، جري، المنظور</div>
   </div>
+</div>
+
+
+<div id="mapScreen" class="hidden">
+  <div id="mapHead">
+    <div id="mapTitle">خريطة فالدهايم</div>
+    <button id="mapClose" aria-label="اقفل الخريطة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg></button>
+  </div>
+  <canvas id="mapCanvas"></canvas>
+  <div id="mapHint">دوس على أي علامة تعرف مكانها — الدايرة الصفرا هي المهمة اللي ماشية</div>
+</div>
+
+<div id="compass" class="hidden">
+  <svg id="compassArrow" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4 38 40 24 33 10 40z" fill="#f0b429" stroke="#3a2a12" stroke-width="2" stroke-linejoin="round"/></svg>
+  <div id="compassText"><b id="compassDist">٠ م</b><span id="compassPlace">المهمة</span></div>
 </div>
 
 <div id="loading"><div class="spinner"></div><span>بنجهّز القرية…</span></div>
@@ -2639,7 +2680,7 @@ class NPCManager {
     const npc = this.list.find((n) => n.def.id === id);
     if (!npc) return null;
     const [x, z] = this.slotAt(npc.def, hours);
-    return ZONE_LABEL(x, z);
+    return typeof placeNameAt === 'function' ? placeNameAt(x, z) : ZONE_LABEL(x, z);
   }
 
   nearest(playerPos, maxDist = 3.4) {
@@ -3781,6 +3822,237 @@ class Story {
 }
 
 
+/* ===== map.js ===== */
+// Alpine Life — the village map and the quest compass.
+
+const PLACES = [
+  { id: 'square', name: 'ساحة القرية', x: 0, z: 2, r: 20, kind: 'square' },
+  { id: 'house', name: 'البيت القديم', x: -26.6, z: 13, r: 7, kind: 'house' },
+  { id: 'mayor', name: 'بيت العمدة مارتن', x: 18, z: 14, r: 7, kind: 'house' },
+  { id: 'bakery', name: 'مخبز آنا', x: -18, z: -4, r: 7, kind: 'house' },
+  { id: 'shop', name: 'دكان كلارا', x: 20, z: -4, r: 7, kind: 'house' },
+  { id: 'church', name: 'الكنيسة', x: 0, z: -28, r: 9, kind: 'house' },
+  { id: 'barn', name: 'مزرعة لوكاس', x: 30, z: 14, r: 9, kind: 'farm' },
+  { id: 'patch', name: 'أرض الزرع', x: -28.6, z: 11.4, r: 5, kind: 'farm' },
+  { id: 'lake', name: 'شاطئ البحيرة', x: LAKE.x, z: LAKE.z - LAKE.r - 2, r: 10, kind: 'water' },
+  { id: 'falls', name: 'الشلال', x: LAKE.x, z: LAKE.z + LAKE.r + 4, r: 12, kind: 'water' },
+  { id: 'wood', name: 'كومة الحطب', x: -17.1, z: -11.5, r: 5, kind: 'prop' },
+  { id: 'south', name: 'الطريق الجنوبي', x: 0, z: 40, r: 12, kind: 'path' },
+];
+
+function placeNameAt(x, z) {
+  let best = null, bd = 1e9;
+  for (const p of PLACES) {
+    const d = Math.hypot(p.x - x, p.z - z);
+    if (d < p.r + 6 && d < bd) { bd = d; best = p; }
+  }
+  if (best) return best.name;
+  return Math.hypot(x, z) > 46 ? 'حافة الغابة' : 'ساحة القرية';
+}
+
+function stepTarget(story, npcs, world, questId) {
+  const q = QUESTS[questId];
+  const st = story.quests[questId];
+  if (!q || !st) return null;
+  const step = q.steps[Math.min(st.step, q.steps.length - 1)];
+  if (!step) return null;
+  const npcAt = (id) => {
+    const n = npcs.list.find((v) => v.def.id === id);
+    if (n) return { x: n.pos.x, z: n.pos.z };
+    const def = PLACES.find((p) => p.id === id);
+    return def ? { x: def.x, z: def.z } : null;
+  };
+  let pos = null;
+  if (step.type === 'talk' || step.type === 'deliver') pos = npcAt(step.target);
+  else if (step.type === 'sell') pos = npcAt('shop');
+  else if (step.type === 'fish') pos = { x: world.fishingSpot.x, z: world.fishingSpot.z };
+  else if (step.type === 'collect') pos = npcAt('wood');
+  else if (step.type === 'enter' || step.type === 'open') pos = npcAt('house');
+  if (!pos) return null;
+  return { x: pos.x, z: pos.z, text: step.t, place: placeNameAt(pos.x, pos.z) };
+}
+
+function activeTarget(story, npcs, world) {
+  for (const id of story.activeQuests()) {
+    const t = stepTarget(story, npcs, world, id);
+    if (t) return Object.assign({ questId: id, title: QUESTS[id].title }, t);
+  }
+  return null;
+}
+
+const KIND_COLOR = { house: '#8a6b3a', farm: '#5d8340', water: '#4a86b8', square: '#6f7c88', prop: '#a8762f', path: '#5c6a76' };
+
+class MapView {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.selected = null;
+    this.hit = [];
+  }
+
+  fit(w, h) {
+    const pad = 16;
+    const x0 = -52, x1 = 44, z0 = -42, z1 = 108;
+    const s = Math.min((w - pad * 2) / (x1 - x0), (h - pad * 2) / (z1 - z0));
+    this.s = s;
+    this.ox = pad + ((w - pad * 2) - (x1 - x0) * s) / 2 - x0 * s;
+    this.oz = pad + ((h - pad * 2) - (z1 - z0) * s) / 2 - z0 * s;
+    this.w = w; this.h = h;
+  }
+
+  px(x) { return this.ox + x * this.s; }
+  py(z) { return this.oz + z * this.s; }
+
+  draw(world, player, npcs, story) {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const rect = this.canvas.getBoundingClientRect();
+    const w = Math.max(80, Math.round(rect.width)), h = Math.max(80, Math.round(rect.height));
+    if (this.canvas.width !== w * dpr || this.canvas.height !== h * dpr) {
+      this.canvas.width = w * dpr; this.canvas.height = h * dpr;
+    }
+    const c = this.ctx;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.fit(w, h);
+    this.hit = [];
+    c.fillStyle = '#0f1b26';
+    c.fillRect(0, 0, w, h);
+    c.strokeStyle = 'rgba(86,132,96,0.30)';
+    c.lineWidth = 22;
+    c.beginPath();
+    c.arc(this.px(0), this.py(26), 47 * this.s, 0, Math.PI * 2);
+    c.stroke();
+    c.fillStyle = '#2f6b96';
+    c.beginPath();
+    c.arc(this.px(LAKE.x), this.py(LAKE.z), LAKE.r * this.s, 0, Math.PI * 2);
+    c.fill();
+    c.strokeStyle = 'rgba(190,230,250,0.45)';
+    c.lineWidth = 1.5;
+    c.stroke();
+    c.fillStyle = '#dff2fb';
+    c.fillRect(this.px(LAKE.x) - 2.4 * this.s, this.py(LAKE.z + LAKE.r + 1), 4.8 * this.s, 2.6 * this.s);
+
+    c.strokeStyle = 'rgba(214,224,234,0.30)';
+    c.lineWidth = Math.max(3, 3 * this.s);
+    c.lineCap = 'round';
+    const roads = [[0, 2, 0, -22], [0, 2, -18, -4], [0, 2, 20, -4], [0, 2, 28, 13], [0, 2, -26, 13], [0, 6, 0, 52]];
+    for (const r of roads) {
+      c.beginPath(); c.moveTo(this.px(r[0]), this.py(r[1])); c.lineTo(this.px(r[2]), this.py(r[3])); c.stroke();
+    }
+
+    const target = activeTarget(story, npcs, world);
+    c.font = '600 11px Cairo, sans-serif';
+    c.textAlign = 'center';
+    const labels = [];
+    for (const q of PLACES) {
+      if (q.kind === 'water' || q.kind === 'path') continue;
+      const rr = Math.max(5, q.r * this.s * 0.5);
+      labels.push({ x: this.px(q.x) - rr, y: this.py(q.z) - rr * 0.85, w: rr * 2, h: rr * 1.7 });
+    }
+    const free = (bx, by, bw, bh) => {
+      for (const L of labels) {
+        if (bx < L.x + L.w + 2 && bx + bw + 2 > L.x && by < L.y + L.h + 1 && by + bh + 1 > L.y) return false;
+      }
+      return true;
+    };
+    for (const p of PLACES) {
+      const x = this.px(p.x), y = this.py(p.z);
+      const r = Math.max(5, p.r * this.s * 0.5);
+      const disc = p.kind !== 'water' && p.kind !== 'path';
+      if (disc) {
+        c.fillStyle = KIND_COLOR[p.kind] || '#7a8794';
+        c.beginPath();
+        if (p.kind === 'house') c.rect(x - r, y - r * 0.85, r * 2, r * 1.7);
+        else c.arc(x, y, r, 0, Math.PI * 2);
+        c.fill();
+      }
+      if (disc || p.kind === 'water') {
+        const tw = c.measureText(p.name).width;
+        const spots = disc
+          ? [[x - tw / 2, y - r * 0.85 - 18], [x - tw / 2, y + r * 0.85 + 3], [x + r + 5, y - 7], [x - tw - r - 5, y - 7]]
+          : [[x - tw / 2, y - 6], [x - tw / 2, y + 12]];
+        let lx = spots[0][0], ly = spots[0][1] + 11, placed = false;
+        for (const sp of spots) {
+          if (free(sp[0], sp[1], tw, 13)) { lx = sp[0]; ly = sp[1] + 11; placed = true; break; }
+        }
+        if (placed) {
+          labels.push({ x: lx, y: ly - 11, w: tw, h: 13 });
+          c.fillStyle = 'rgba(10,18,26,0.8)';
+          c.fillRect(lx - 2, ly - 11, tw + 4, 13);
+          c.fillStyle = disc ? '#e8eef4' : '#9fd0ee';
+          c.fillText(p.name, lx + tw / 2, ly);
+        }
+      }
+      this.hit.push({ x, y, r: Math.max(13, r), kind: 'place', place: p });
+    }
+
+    for (const n of npcs.list) {
+      const x = this.px(n.pos.x), y = this.py(n.pos.z);
+      c.fillStyle = '#f2d79a';
+      c.beginPath(); c.arc(x, y, 4.2, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#0e1520';
+      c.beginPath(); c.arc(x, y, 1.6, 0, Math.PI * 2); c.fill();
+      this.hit.push({ x, y, r: 12, kind: 'npc', npc: n });
+    }
+
+    if (target) {
+      const x = this.px(target.x), y = this.py(target.z);
+      c.strokeStyle = '#f0b429';
+      c.lineWidth = 2.6;
+      c.beginPath(); c.arc(x, y, 12, 0, Math.PI * 2); c.stroke();
+      c.beginPath(); c.moveTo(x - 5, y); c.lineTo(x + 5, y); c.moveTo(x, y - 5); c.lineTo(x, y + 5); c.stroke();
+      this.hit.push({ x, y, r: 15, kind: 'target', target });
+    }
+
+    const px = this.px(player.pos.x), py = this.py(player.pos.z);
+    const yaw = player.camYaw;
+    const ang = Math.atan2(-Math.sin(yaw), Math.cos(yaw));
+    c.save();
+    c.translate(px, py);
+    c.rotate(ang);
+    c.fillStyle = '#7fe3a1';
+    c.strokeStyle = '#0e1520';
+    c.lineWidth = 1.5;
+    c.beginPath(); c.moveTo(0, -10); c.lineTo(6.5, 6.5); c.lineTo(0, 3); c.lineTo(-6.5, 6.5); c.closePath();
+    c.fill(); c.stroke();
+    c.restore();
+
+    if (this.selected) {
+      const s2 = this.selected;
+      c.font = '600 12px Cairo, sans-serif';
+      const tw = c.measureText(s2.title).width + 18;
+      const bx = Math.max(6, Math.min(w - tw - 6, s2.x - tw / 2));
+      const by = Math.max(6, s2.y - 34);
+      c.fillStyle = 'rgba(10,18,26,0.95)';
+      c.strokeStyle = 'rgba(240,215,160,0.6)';
+      c.lineWidth = 1.4;
+      c.beginPath();
+      if (c.roundRect) c.roundRect(bx, by, tw, 24, 10); else c.rect(bx, by, tw, 24);
+      c.fill(); c.stroke();
+      c.fillStyle = '#f7ecd2';
+      c.fillText(s2.title, bx + tw / 2, by + 16);
+    }
+  }
+
+  tap(cx, cy) {
+    let best = null, bd = 1e9;
+    for (const h of this.hit) {
+      const d = Math.hypot(h.x - cx, h.y - cy);
+      if (d < h.r && d < bd) { bd = d; best = h; }
+    }
+    if (!best) { this.selected = null; return null; }
+    if (best.kind === 'npc') {
+      const place = placeNameAt(best.npc.pos.x, best.npc.pos.z);
+      this.selected = { x: best.x, y: best.y, title: best.npc.def.name + ' — ' + place };
+    } else if (best.kind === 'target') {
+      this.selected = { x: best.x, y: best.y, title: best.target.title + ': ' + best.target.place };
+    } else {
+      this.selected = { x: best.x, y: best.y, title: best.place.name };
+    }
+    return this.selected.title;
+  }
+}
+
+
 /* ===== audio.js ===== */
 // Alpine Life — sound made in code: wind, snow under boots, a far bird, an owl.
 
@@ -3968,6 +4240,7 @@ class UI {
     this.readerOpen = false;
     this.journalOpen = false;
     this.fishingOpen = false;
+    this.mapOpen = false;
     this.bindStick();
     this.bindLook();
     this.bindButtons();
@@ -4052,6 +4325,12 @@ class UI {
     $('btnCam').addEventListener('click', (e) => { e.preventDefault(); buzz(); if (this.hooks.onCamera) this.hooks.onCamera(); });
     $('btnTalk').addEventListener('click', (e) => { e.preventDefault(); buzz(); if (this.hooks.onTalk) this.hooks.onTalk(); });
     $('btnMenu').addEventListener('click', (e) => { e.preventDefault(); buzz(); if (this.hooks.onMenu) this.hooks.onMenu(); });
+    $('btnMap').addEventListener('click', (e) => { e.preventDefault(); buzz(); if (this.hooks.onMap) this.hooks.onMap(); });
+    $('mapClose').addEventListener('click', () => this.hooks.onMap && this.hooks.onMap());
+    $('mapCanvas').addEventListener('pointerup', (e) => {
+      const r = e.currentTarget.getBoundingClientRect();
+      if (this.hooks.onMapTap) this.hooks.onMapTap(e.clientX - r.left, e.clientY - r.top);
+    });
     $('btnJournal').addEventListener('click', (e) => { e.preventDefault(); buzz(); if (this.hooks.onJournal) this.hooks.onJournal(); });
 
     $('dlgNext').addEventListener('click', (e) => { e.preventDefault(); this.advance(); });
@@ -4087,6 +4366,7 @@ class UI {
       if (e.code === 'KeyC') this.hooks.onCamera && this.hooks.onCamera();
       if (e.code === 'KeyE') this.hooks.onTalk && this.hooks.onTalk();
       if (e.code === 'KeyJ') this.hooks.onJournal && this.hooks.onJournal();
+      if (e.code === 'KeyM') this.hooks.onMap && this.hooks.onMap();
       if (e.code === 'Escape') {
         if (this.readerOpen) this.closeReader();
         else if (this.journalOpen) this.closeJournal();
@@ -4242,6 +4522,29 @@ class UI {
     $('lookZone').classList.add('off');
     this.input.move.x = 0; this.input.move.y = 0;
   }
+  openMap() {
+    this.hideToast();
+    this.mapOpen = true;
+    $('mapScreen').classList.remove('hidden');
+    $('lookZone').classList.add('off');
+    this.input.move.x = 0; this.input.move.y = 0;
+  }
+
+  closeMap() {
+    this.mapOpen = false;
+    $('mapScreen').classList.add('hidden');
+    if (!this.dialogueOpen && !this.menuOpen && !this.readerOpen && !this.journalOpen) $('lookZone').classList.remove('off');
+  }
+
+  setCompass(deg, text, place) {
+    const box = $('compass');
+    if (deg === null) { box.classList.add('hidden'); return; }
+    box.classList.remove('hidden');
+    $('compassArrow').style.transform = 'rotate(' + deg.toFixed(1) + 'deg)';
+    $('compassDist').textContent = text;
+    $('compassPlace').textContent = place;
+  }
+
   closeJournal() {
     this.journalOpen = false;
     this.fishingOpen = false;
@@ -4297,6 +4600,7 @@ class UI {
 
 /* ===== main.js ===== */
 // Alpine Life — boot, loop, interaction, story wiring, save.
+
 
 
 
@@ -4799,6 +5103,8 @@ function doAction() {
 }
 
 /* ---------------- ui ---------------- */
+const mapView = new MapView(document.getElementById('mapCanvas'));
+
 const ui = new UI({
   onFirstTouch: () => { if (state.sound) Audio.init(); },
   onPlay: (cont) => startGame(cont),
@@ -4807,6 +5113,13 @@ const ui = new UI({
   onSave: () => { saveGame(); ui.toast('تم الحفظ'); },
   onReset: () => { localStorage.removeItem(SAVE_KEY); OLD_KEYS.forEach((k) => localStorage.removeItem(k)); location.reload(); },
   onJournal: () => { if (ui.journalOpen) ui.closeJournal(); else ui.openJournal(journalHTML()); },
+  onMap: () => {
+    if (ui.mapOpen) { ui.closeMap(); return; }
+    ui.openMap();
+    mapView.selected = null;
+    mapView.draw(world, player, npcs, story);
+  },
+  onMapTap: (x, y) => { mapView.tap(x, y); mapView.draw(world, player, npcs, story); },
   onSound: () => {
     state.sound = !state.sound;
     ui.setSoundUI(state.sound);
@@ -4880,6 +5193,20 @@ window.addEventListener('resize', resize);
 window.addEventListener('orientationchange', () => setTimeout(resize, 220));
 
 /* ---------------- save / load ---------------- */
+function updateCompass() {
+  const t = activeTarget(story, npcs, world);
+  if (!t || state.indoor) { ui.setCompass(null); return; }
+  const dx = t.x - player.pos.x, dz = t.z - player.pos.z;
+  const dist = Math.hypot(dx, dz);
+  if (dist < 2.2) { ui.setCompass(null); return; }
+  // the camera looks along -(sin yaw, cos yaw); screen-up is that forward
+  const cy = Math.cos(player.camYaw), sy = Math.sin(player.camYaw);
+  const sxa = dx * cy - dz * sy;
+  const sya = -(dx * sy + dz * cy);
+  const rel = Math.atan2(sxa, sya);
+  ui.setCompass(rel * 180 / PI, `${Math.round(dist)} متر`, t.place);
+}
+
 function saveGame() {
   if (!state.started) return;
   const data = {
@@ -5040,8 +5367,10 @@ function frame(now) {
 
   const freeCam = window.__alpineFreeCam;
   const input = ui.readInput();
-  const busy = ui.dialogueOpen || ui.menuOpen || ui.readerOpen || ui.journalOpen || ui.fishingOpen;
+  const busy = ui.dialogueOpen || ui.menuOpen || ui.readerOpen || ui.journalOpen || ui.fishingOpen || ui.mapOpen;
   if (busy) ui.hideToast();
+  if (ui.mapOpen) mapView.draw(world, player, npcs, story);
+  updateCompass();
   if (fishing.active) { fishing.update(dt); ui.updateFishing(fishing); }
   if (freeCam) {
     player.camera.position.fromArray(freeCam.pos);
@@ -5097,8 +5426,8 @@ requestAnimationFrame(frame);
 setTimeout(() => ui.hideLoading(), 260);
 
 window.__alpine = {
-  build: 'alpine-2026-12-17T1745',
-  world, player, npcs, scene, renderer, state, ui, story, interior, fishing, farm,
+  build: 'alpine-2026-12-17T1820',
+  world, player, npcs, scene, renderer, state, ui, story, interior, fishing, farm, mapView, activeTarget, placeNameAt,
   castRod, strikeRod, journal: () => journalHTML(),
   setHour: (h) => world.setClock(h),
   start: () => startGame(!!savedGame),

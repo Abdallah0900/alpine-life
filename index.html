@@ -68,7 +68,13 @@ html, body {
   border-radius: 999px; padding: 4px 12px; backdrop-filter: blur(8px);
   transition: opacity 0.4s;
 }
-#btnJournal svg, #btnMenu svg, #btnCam svg { width: 56%; height: 56%; display: block; margin: 0 auto; }
+#btnMap svg, #btnJournal svg, #btnMenu svg, #btnCam svg { width: 56%; height: 56%; display: block; margin: 0 auto; }
+#btnMap {
+  pointer-events: auto; display: flex; align-items: center; justify-content: center;
+  width: 42px; height: 42px; border-radius: 13px; font-size: 17px;
+  background: var(--panel); color: var(--ink); border: 1px solid var(--line);
+  backdrop-filter: blur(10px); box-shadow: var(--shadow);
+}
 #btnJournal {
   pointer-events: auto; margin-inline-start: auto; display: flex; align-items: center; justify-content: center;
   width: 42px; height: 42px; border-radius: 13px; font-size: 17px;
@@ -488,7 +494,7 @@ body.side-left #btnTalk { right: auto; left: calc(58px * var(--btn)); }
     <button id="mapClose" aria-label="اقفل الخريطة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg></button>
   </div>
   <canvas id="mapCanvas"></canvas>
-  <div id="mapHint">دوس على أي علامة تعرف مكانها — الدايرة الصفرا هي المهمة اللي ماشية</div>
+  <div id="mapHint">دوس على أي علامة وهي تقولك مكانها — الدايرة الصفرا هي مهمتك الحالية</div>
 </div>
 
 <div id="compass" class="hidden">
@@ -3967,19 +3973,21 @@ class MapView {
       }
       if (disc || p.kind === 'water') {
         const tw = c.measureText(p.name).width;
+        const gap = 7;
         const spots = disc
-          ? [[x - tw / 2, y - r * 0.85 - 18], [x - tw / 2, y + r * 0.85 + 3], [x + r + 5, y - 7], [x - tw - r - 5, y - 7]]
-          : [[x - tw / 2, y - 6], [x - tw / 2, y + 12]];
-        let lx = spots[0][0], ly = spots[0][1] + 11, placed = false;
+          ? [[x - tw / 2, y - r * 0.85 - 17], [x - tw / 2, y + r * 0.85 + gap], [x + r + gap, y - 6], [x - tw - r - gap, y - 6]]
+          : [[x - tw / 2, y - 20], [x - tw / 2, y + 6]];
         for (const sp of spots) {
-          if (free(sp[0], sp[1], tw, 13)) { lx = sp[0]; ly = sp[1] + 11; placed = true; break; }
-        }
-        if (placed) {
-          labels.push({ x: lx, y: ly - 11, w: tw, h: 13 });
-          c.fillStyle = 'rgba(10,18,26,0.8)';
-          c.fillRect(lx - 2, ly - 11, tw + 4, 13);
+          const lx = Math.max(4, Math.min(w - tw - 4, sp[0]));
+          const ly = sp[1];
+          if (ly < 4 || ly + 13 > h - 4) continue;
+          if (!free(lx, ly, tw, 13)) continue;
+          labels.push({ x: lx, y: ly, w: tw, h: 13 });
+          c.fillStyle = 'rgba(10,18,26,0.82)';
+          c.fillRect(lx - 3, ly - 1, tw + 6, 14);
           c.fillStyle = disc ? '#e8eef4' : '#9fd0ee';
-          c.fillText(p.name, lx + tw / 2, ly);
+          c.fillText(p.name, lx + tw / 2, ly + 10);
+          break;
         }
       }
       this.hit.push({ x, y, r: Math.max(13, r), kind: 'place', place: p });
@@ -5426,7 +5434,7 @@ requestAnimationFrame(frame);
 setTimeout(() => ui.hideLoading(), 260);
 
 window.__alpine = {
-  build: 'alpine-2026-12-17T1830',
+  build: 'alpine-2026-12-17T1850',
   world, player, npcs, scene, renderer, state, ui, story, interior, fishing, farm, mapView, activeTarget, placeNameAt,
   castRod, strikeRod, journal: () => journalHTML(),
   setHour: (h) => world.setClock(h),

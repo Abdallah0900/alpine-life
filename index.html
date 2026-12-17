@@ -1644,6 +1644,27 @@ World.prototype.setBridgeRepaired = function (fixed) {
 /* ------------------------------------------------------------------ */
 /* the lake and the falls                                              */
 /* ------------------------------------------------------------------ */
+
+function fallTexture() {
+  const W = 128, H = 256, c = mkCanvas(W, H), x = c.getContext('2d');
+  x.clearRect(0, 0, W, H);
+  for (let i = 0; i < 46; i++) {
+    const sx = Math.random() * W;
+    const w = 1.5 + Math.random() * 5;
+    const a = 0.10 + Math.random() * 0.35;
+    const g2 = x.createLinearGradient(0, 0, 0, H);
+    g2.addColorStop(0, 'rgba(255,255,255,0)');
+    g2.addColorStop(0.25, 'rgba(255,255,255,' + a.toFixed(2) + ')');
+    g2.addColorStop(0.75, 'rgba(255,255,255,' + (a * 0.8).toFixed(2) + ')');
+    g2.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g2;
+    x.fillRect(sx, 0, w, H);
+  }
+  const t = toTex(c);
+  t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
 World.prototype.buildLake = function () {
   const L = LAKE;
   const g = new GB();
@@ -1671,6 +1692,14 @@ World.prototype.buildLake = function () {
     const s = 0.5 + R() * 1.1;
     g.sl(i % 3 ? '#9aa3ab' : '#b6bec6', x, y + s * 0.25, z, s, s * 0.7, s * 0.9);
   }
+  for (let i = 0; i < 132; i++) {
+    const a = (i / 132) * TAU + R() * 0.04;
+    const rr = L.r + 0.15 + R() * 1.7;
+    const x = L.x + Math.cos(a) * rr, z = L.z + Math.sin(a) * rr;
+    const y = Math.max(heightAt(x, z), L.water - 0.3);
+    const s2 = 0.75 + R() * 0.95;
+    g.sl(i % 5 === 0 ? '#e6edf4' : (i % 3 ? '#98a1aa' : '#b3bbc4'), x, y + s2 * 0.1, z, s2 * 1.7, s2 * 0.45, s2 * 1.35);
+  }
   for (let i = 0; i < 26; i++) {
     const a = R() * TAU, rr = L.r - 0.5 + R() * 2.0;
     const x = L.x + Math.cos(a) * rr, z = L.z + Math.sin(a) * rr;
@@ -1689,8 +1718,10 @@ World.prototype.buildLake = function () {
     g.b('#4a3222', L.x + sx * 1.15, 0.18, dz + 3.0, 0.14, 1.6, 0.14);
   }
   // a lantern on the pier end
-  g.b('#3f2d1e', L.x + 1.0, 1.1, dz + 4.9, 0.1, 1.5, 0.1);
-  g.b('#2a2a30', L.x + 1.0, 1.9, dz + 4.9, 0.34, 0.34, 0.34);
+  g.b('#4a3626', L.x + 1.0, 1.0, dz + 4.9, 0.09, 1.4, 0.09);
+  g.b('#3a2c1e', L.x + 1.0, 1.78, dz + 4.9, 0.3, 0.06, 0.3);
+  g.b('#f6e2b0', L.x + 1.0, 1.64, dz + 4.9, 0.22, 0.24, 0.22);
+  g.b('#3a2c1e', L.x + 1.0, 1.5, dz + 4.9, 0.28, 0.06, 0.28);
   this.pierLantern = new THREE.Vector3(L.x + 1.0, 1.9, dz + 4.9);
 
   // the cliff the waterfall drops from, on the far shore
@@ -1702,15 +1733,50 @@ World.prototype.buildLake = function () {
   g.b('#f2f8ff', L.x, 12.2, fz + 2.0, 12.4, 0.5, 3.4);
   for (let i = 0; i < 5; i++) g.b('#8b939d', L.x - 5 + i * 2.6, 13.4 + (i % 2), fz + 1.6, 1.6, 2.2, 1.6);
 
-  // the fall itself: a sheet of water with a scrolling texture
-  const fallGeo = new THREE.PlaneGeometry(5.2, 12.4, 1, 1);
-  const fallMat = new THREE.MeshBasicMaterial({ map: waterTexture(), color: '#cfeaf7', transparent: true, opacity: 0.82, depthWrite: false });
-  const fallMesh = new THREE.Mesh(fallGeo, fallMat);
-  fallMesh.position.set(L.x, 6.4, fz - 1.6);
-  fallMesh.rotation.y = PI;
-  this.scene.add(fallMesh);
-  this.fallMesh = fallMesh;
-  this.fallMat = fallMat;
+  // the fall: a dark recess, three sheets of water at different depths, a lip and spray
+  g.b('#3d4650', L.x, 6.6, fz - 0.35, 7.4, 13.4, 1.4);
+  g.b('#2e353d', L.x, 6.6, fz - 0.05, 5.6, 13.0, 1.0);
+  g.b('#e8f4fb', L.x, 12.15, fz - 1.15, 6.6, 0.42, 1.5);
+  g.b('#ffffff', L.x, 12.36, fz - 1.35, 6.2, 0.18, 0.8);
+  g.b('#f4fbff', L.x, L.water + 0.09, fz - 4.15, 8.6, 0.07, 2.4);
+
+  this.fallMats = [];
+  const sheets = [
+    { w: 4.6, z: fz - 2.25, op: 0.55, sp: 0.85, col: '#dff2fb' },
+    { w: 5.4, z: fz - 1.85, op: 0.72, sp: 1.15, col: '#cfeaf7' },
+    { w: 6.0, z: fz - 1.45, op: 0.9, sp: 1.45, col: '#bfe2f3' },
+  ];
+  for (const sh of sheets) {
+    const tex = fallTexture();
+    tex.repeat.set(1, 1.6);
+    tex.offset.set(0, Math.random());
+    const m = new THREE.MeshBasicMaterial({ map: tex, color: sh.col, transparent: true, opacity: sh.op, depthWrite: false });
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(sh.w, 12.2, 1, 6), m);
+    mesh.position.set(L.x, 6.5, sh.z);
+    mesh.rotation.y = PI;
+    this.scene.add(mesh);
+    m.userData = { speed: sh.sp };
+    this.fallMats.push(m);
+  }
+
+  this.fallSpray = [];
+  const sc2 = mkCanvas(64, 64), sx2 = sc2.getContext('2d');
+  const sg = sx2.createRadialGradient(32, 32, 2, 32, 32, 31);
+  sg.addColorStop(0, 'rgba(255,255,255,0.95)');
+  sg.addColorStop(1, 'rgba(230,245,255,0)');
+  sx2.fillStyle = sg; sx2.fillRect(0, 0, 64, 64);
+  const sTex = toTex(sc2);
+  for (let i = 0; i < 16; i++) {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: sTex, transparent: true, depthWrite: false, opacity: 0.5 }));
+    const x0 = L.x + (Math.random() - 0.5) * 6.4;
+    const z0 = fz - 4.1 - Math.random() * 1.6;
+    sp.position.set(x0, L.water + 0.2, z0);
+    const sc3 = 0.7 + Math.random() * 1.1;
+    sp.scale.set(sc3, sc3, 1);
+    sp.userData = { t: Math.random(), speed: 0.45 + Math.random() * 0.4, y0: L.water + 0.15, rise: 2.4 + Math.random() * 2.2, x0, phase: Math.random() * 6.3, scale: sc3 };
+    this.scene.add(sp);
+    this.fallSpray.push(sp);
+  }
 
   // the pool splash where it lands
   const poolGeo = new THREE.CircleGeometry(4.4, 24);
@@ -1861,6 +1927,33 @@ World.prototype.setClock = function (hours, day) {
 };
 
 World.prototype.update = function (dt, ctx = {}) {
+  if (this.fallMats) {
+    for (const m of this.fallMats) {
+      if (!m.map) continue;
+      m.map.offset.y -= dt * m.userData.speed;
+      if (m.map.offset.y < -1) m.map.offset.y += 1;
+    }
+  }
+  if (this.fallSpray) {
+    for (const sp of this.fallSpray) {
+      const u = sp.userData;
+      u.t += dt * u.speed;
+      if (u.t > 1) u.t -= 1;
+      sp.position.y = u.y0 + u.t * u.rise;
+      sp.position.x = u.x0 + Math.sin(u.t * 6.2 + u.phase) * 0.4;
+      sp.material.opacity = 0.55 * (1 - u.t);
+      const sc4 = u.scale * (0.7 + u.t * 1.0);
+      sp.scale.set(sc4, sc4, 1);
+    }
+  }
+  if (this.mist) {
+    const tnow = performance.now() * 0.001;
+    for (const sp of this.mist) {
+      const u = sp.userData;
+      sp.position.y = u.baseY + Math.sin(tnow * u.speed + u.phase) * 0.55;
+      sp.material.opacity = 0.24 + 0.12 * Math.sin(tnow * u.speed * 1.7 + u.phase);
+    }
+  }
   const hours = this.hours;
   const pal = paletteAt(hours);
   const cam = ctx.camera;
@@ -2264,26 +2357,32 @@ class Player {
 
 
 function labelSprite(text, sub) {
-  const W = 512, H = 176, c = mkCanvas(W, H), x = c.getContext('2d');
+  const W = 512, H = 208, c = mkCanvas(W, H), x = c.getContext('2d');
   x.clearRect(0, 0, W, H);
-  const r = 34;
-  x.fillStyle = 'rgba(18,24,34,0.72)';
+  const top = 14, bot = H - 14, r = 42;
+  x.fillStyle = 'rgba(16,23,33,0.84)';
   x.beginPath();
-  x.moveTo(r, 20); x.arcTo(W - r, 20, W - r, H - 60, r); x.arcTo(W - r, H - 60, r, H - 60, r);
-  x.arcTo(r, H - 60, r, 20, r); x.arcTo(r, 20, W - r, 20, r); x.closePath(); x.fill();
-  x.strokeStyle = 'rgba(240,225,190,0.55)'; x.lineWidth = 4; x.stroke();
-  x.fillStyle = '#f7ecd2'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.direction = 'rtl';
-  let fs = 62; x.font = `700 ${fs}px Cairo, sans-serif`;
-  while (x.measureText(text).width > W * 0.82 && fs > 24) { fs -= 2; x.font = `700 ${fs}px Cairo, sans-serif`; }
-  x.fillText(text, W / 2, sub ? 62 : 76);
+  x.moveTo(r, top); x.arcTo(W - r, top, W - r, bot, r); x.arcTo(W - r, bot, r, bot, r);
+  x.arcTo(r, bot, r, top, r); x.arcTo(r, top, W - r, top, r); x.closePath(); x.fill();
+  x.strokeStyle = 'rgba(240,225,190,0.5)'; x.lineWidth = 4; x.stroke();
+  x.textAlign = 'center'; x.textBaseline = 'middle'; x.direction = 'rtl';
+  const nameY = sub ? 76 : (top + bot) / 2;
+  let fs = 60;
+  x.font = `700 ${fs}px Cairo, sans-serif`;
+  while (x.measureText(text).width > W * 0.84 && fs > 26) { fs -= 2; x.font = `700 ${fs}px Cairo, sans-serif`; }
+  x.fillStyle = '#f7ecd2';
+  x.fillText(text, W / 2, nameY);
   if (sub) {
-    x.fillStyle = 'rgba(230,214,186,0.78)'; x.font = '400 32px Cairo, sans-serif';
-    x.fillText(sub, W / 2, 108);
+    let ss = 30;
+    x.font = `400 ${ss}px Cairo, sans-serif`;
+    while (x.measureText(sub).width > W * 0.8 && ss > 15) { ss -= 1; x.font = `400 ${ss}px Cairo, sans-serif`; }
+    x.fillStyle = 'rgba(232,216,188,0.92)';
+    x.fillText(sub, W / 2, 146);
   }
   const t = toTex(c);
   const m = new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, fog: false });
   const s = new THREE.Sprite(m);
-  s.scale.set(2.1, 0.72, 1);
+  s.scale.set(2.3, 0.93, 1);
   return s;
 }
 
@@ -4981,7 +5080,7 @@ requestAnimationFrame(frame);
 setTimeout(() => ui.hideLoading(), 260);
 
 window.__alpine = {
-  build: 'alpine-2026-12-17T1645',
+  build: 'alpine-2026-12-17T1715',
   world, player, npcs, scene, renderer, state, ui, story, interior, fishing, farm,
   castRod, strikeRod, journal: () => journalHTML(),
   setHour: (h) => world.setClock(h),

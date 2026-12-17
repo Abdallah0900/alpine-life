@@ -411,7 +411,7 @@ body.side-left #btnTalk { right: auto; left: calc(58px * var(--btn)); }
   <div id="dlgHead"><span id="dlgName"></span><span id="dlgRole"></span></div>
   <div id="dlgText"></div>
   <div id="dlgChoices" class="hidden"></div>
-  <div id="dlgFoot"><span id="dlgHint">اضغط للمتابعة</span><button id="dlgNext">التالي ›</button></div>
+  <div id="dlgFoot"><span id="dlgHint">دوس تكمل</span><button id="dlgNext">التالي ›</button></div>
 </div>
 
 <div id="reader" class="hidden">
@@ -469,9 +469,9 @@ body.side-left #btnTalk { right: auto; left: calc(58px * var(--btn)); }
     <div class="row"><span>الصوت</span><button id="btnSound" class="toggle">مفتوح</button></div>
     <div class="row small"><span id="menuTime">—</span><span id="fpsLabel">—</span></div>
     <div class="actions">
-      <button id="btnResume" class="primary">رجوع للعبة</button>
-      <button id="btnSave" class="ghost">حفظ الآن</button>
-      <button id="btnReset" class="ghost danger">بداية جديدة</button>
+      <button id="btnResume" class="primary">ارجع للعبة</button>
+      <button id="btnSave" class="ghost">احفظ دلوقتي</button>
+      <button id="btnReset" class="ghost danger">ابدأ من الأول</button>
     </div>
   </div>
 </div>
@@ -482,7 +482,7 @@ body.side-left #btnTalk { right: auto; left: calc(58px * var(--btn)); }
     <div class="village">فالدهايم</div>
     <p class="tag">قرية سويسرية صغيرة، وبيت قديم ورثته، وحكاية مستنية تكتشفها.</p>
     <button id="btnPlay" class="primary big">ابدأ</button>
-    <button id="btnContinue" class="ghost hidden">أكمل من حيث توقفت</button>
+    <button id="btnContinue" class="ghost hidden">كمّل من حيث ما وقفت</button>
     <div class="hintStart">عصا التحكم على الشمال للمشي · اسحب بإصبعك لتدوير الكاميرا · على اليمين: نطة، جري، المنظور</div>
   </div>
 </div>
@@ -499,7 +499,7 @@ body.side-left #btnTalk { right: auto; left: calc(58px * var(--btn)); }
 
 <div id="compass" class="hidden">
   <svg id="compassArrow" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4 38 40 24 33 10 40z" fill="#f0b429" stroke="#3a2a12" stroke-width="2" stroke-linejoin="round"/></svg>
-  <div id="compassText"><b id="compassDist">٠ م</b><span id="compassPlace">المهمة</span></div>
+  <div id="compassText"><b id="compassDist">٠ م</b><span id="compassPlace">مهمتك</span></div>
 </div>
 
 <div id="loading"><div class="spinner"></div><span>بنجهّز القرية…</span></div>
@@ -2464,10 +2464,10 @@ const NPCS = [
       { from: 14.5, to: 18.5, at: [-16.4, -6] },
       { from: 18.5, to: 24, at: [-18.2, -3.2] },
     ],
-    lines: {
-      morning: ['صباح الخير! أول دفعة خبز طلعت من الفرن قبل شروق الشمس.', 'ريحة الخبز الساخن هي أحسن حاجة في فالدهايم في الصبح. خد رغيف، هدية مني.'],
-      day: ['جدّك كان بيجي كل يوم الساعة سبعة بالظبط ويقف هنا.', 'كان بيشتري رغيفين وسايب واحد للعصفور اللي على الشباك.'],
-      evening: ['الفرن قفل خلاص، بس في كعكة متبقية لو تحب.', 'القرية بتبقى هادية بالليل. أنا بحب أسمع صوت النافورة وبس.'],
+        lines: {
+      morning: ['صباح الخير! أول دفعة خبز طلعت من الفرن قبل ما الشمس تطلع.', 'ريحة الخبز السخن أحلى حاجة في فالدهايم الصبح. خد رغيف، هدية مني.'],
+      day: ['جدّك كان بيجي كل يوم الساعة سبعة بالظبط ويقف هنا.', 'كان بيشتري رغيفين ويسيب واحد للعصفور اللي على الشباك.'],
+      evening: ['الفرن قفل خلاص، بس فيه كعكة متبقية لو تحب.', 'القرية بتبقى هادية بالليل. أنا بحب أسمع صوت النافورة وبس.'],
       night: ['إيه اللي صاحي في الوقت ده؟ ارجع البيت، الجو هيتجمد.', 'خد بالك من الطريق، التلج بيخبي الحفر.'],
     },
   },
@@ -2482,10 +2482,10 @@ const NPCS = [
       { from: 13, to: 18.5, at: [30, 12] },
       { from: 18.5, to: 24, at: [30, 16] },
     ],
-    lines: {
-      morning: ['أهلاً! انت اللي ورث بيت الحاج إبراهيم؟', 'البيت ده كان أحلى بيت في القرية زمان. محتاج شغل، بس فيه روح.'],
-      day: ['البقر مش حاسة بالبرد بفضل الله، بس الحشيش بقى غالي.', 'لو لقيت وقت، عدّي عليّ في المزرعة. عندي كام حاجة محتاجة إيد.'],
-      evening: ['الشغل خلص والحمد لله. الشمس بتنزل بسرعة هنا.', 'جدّك كان بيساعدني في الحصاد. كان راجل قوي، وساكت أكتر من اللازم.'],
+        lines: {
+      morning: ['أهلاً! إنت اللي ورث بيت الحاج إبراهيم؟', 'البيت ده كان أحلى بيت في القرية زمان. محتاج شغل، بس فيه روح.'],
+      day: ['البقر مش حاسة بالبرد، بس الحشيش بقى غالي.', 'لو لقيت وقت، عدّي عليّ في المزرعة. عندي كام حاجة محتاجة إيد.'],
+      evening: ['الشغل خلص والحمد لله. الشمس بتنزل بسرعة هنا.', 'جدّك كان بيساعدني في الحصاد. راجل قوي، وساكت أكتر من اللازم.'],
       night: ['أنا رايح أنام، البقر بتصحى بدري.', 'النجوم هنا واضحة. لو ضعت في الضلمة، اتبع ضوء النافورة.'],
     },
   },
@@ -2501,10 +2501,10 @@ const NPCS = [
       { from: 16, to: 19, at: [4, -13] },
       { from: 19, to: 24, at: [18, 14] },
     ],
-    lines: {
-      morning: ['أهلاً بك في فالدهايم رسمياً. أنا مارتن، عمدة القرية.', 'لازم نخلّص أوراق البيت في مكتب البلدية. مش دلوقتي، الملفات بتاخد وقت.'],
+        lines: {
+      morning: ['أهلاً بيك في فالدهايم رسمياً. أنا مارتن، عمدة القرية.', 'لازم نخلّص أوراق البيت في مكتب البلدية. مش دلوقتي، الملفات بتاخد وقت.'],
       day: ['القرية صغيرة، بس كل حجر فيها له حكاية.', 'جدّك كان عضو في مجلس القرية قبل ما يسافر. مفيش حد هنا بينسى ده.'],
-      evening: ['في الشتا الناس بتنام بدري، والقرية بتنام معاهم.', 'لو سمعت صوت جرس الكنيسة بالليل، متخافش. الريح بس.'],
+      evening: ['في الشتا الناس بتنام بدري، والقرية بتنام معاهم.', 'لو سمعت جرس الكنيسة بالليل، متخافش. الريح بس.'],
       night: ['مش المفروض تكون صاحي في الوقت ده. أنا نفسي رايح.', 'خد بالك وانت ماشي، التلج بيعمل صوت تحت الجزمة وبيخدع.'],
     },
   },
@@ -2520,8 +2520,8 @@ const NPCS = [
       { from: 18, to: 20.5, at: [-2.5, 5.2] },
       { from: 20.5, to: 24, at: [18.5, -24] },
     ],
-    lines: {
-      morning: ['أنت الجديد! أنا إيما. ساكنة في البيت اللي جنب الكنيسة.', 'القرية دي صغيرة بس فيها أسرار كتير. أنا بعرف معظمها، لو تحب أحكيلك.'],
+        lines: {
+      morning: ['إنت الجديد! أنا إيما. ساكنة في البيت اللي جنب الكنيسة.', 'القرية دي صغيرة بس فيها أسرار كتير. أنا بعرف معظمها، لو تحب أحكيلك.'],
       day: ['في صندوق قديم في بيتك، صح؟ جدّك كان بيحكي عنه وأنا صغيرة.', 'كان بيقول إن الخريطة اللي جواه بتوصل لحاجة في الغابة. أنا مش متأكدة.'],
       evening: ['الجو هنا بيسخن بعد المغرب. أحلى وقت للمشي حوالين الساحة.', 'لو دخلت الغابة بالليل، خد معاك نور. المسارات بتتلخبط.'],
       night: ['إيه اللي جابك هنا في الضلمة دي؟', 'أنا رايحة، بس قابلني بكرة عند النافورة. عندي حاجة أوريك.'],
@@ -2538,11 +2538,11 @@ const NPCS = [
       { from: 16, to: 20, at: [-17.6, -22.4] },
       { from: 20, to: 24, at: [-18.2, -24] },
     ],
-    lines: {
-      morning: ['صباح الخير. أنا صوفي، أمينة مكتبة القرية.'],
+        lines: {
+      morning: ['صباح الخير... أنا صوفي، أمينة مكتبة القرية.'],
       day: ['المكتبة مقفولة من سنين، بس الكتب لسه جواها.'],
       evening: ['الجو بيسقّع. خد بالك وانت راجع.'],
-      night: ['القرية بتنام بدري. أنا كمان.'],
+      night: ['القرية بتنام بدري... أنا كمان.'],
     },
   },
   {
@@ -2556,9 +2556,9 @@ const NPCS = [
       { from: 13, to: 19, at: [-8, 4] },
       { from: 19, to: 24, at: [-8, 4] },
     ],
-    lines: {
+        lines: {
       morning: ['أنا إلياس. الورشة بتفتح مع الشمس، والحديد ما بيستناش.', 'لو عندك حاجة مكسورة، هاتها. بس أنا باخد خشب مش كلام.'],
-      day: ['الباب اللي بيتزحلق على مهل ده مش بيتصلح بحاجة، محتاج لوحين خشب.', 'الحديد بيرد على اللي بيشتغل بإيده، مش على اللي بيتكلم كتير.'],
+      day: ['الباب اللي بيتزحلق على مهل ده مش بيتصلح لوحده، محتاج لوحين خشب.', 'الحديد بيرد على اللي بيشتغل بإيده، مش على اللي بيتكلم كتير.'],
       evening: ['السندان بارد دلوقتي. بكرة الصبح نكمل.', 'القرية كلها بتنام، وأنا بسمع المطر على السقف.'],
       night: ['الورشة مقفولة. لو محتاج حاجة، تعالى بكرة.', 'الضوء اللي جوه ده مش للناس، ده للنار.'],
     },
@@ -2570,7 +2570,7 @@ const NPCS = [
     schedule: [
       { from: 0, to: 24, at: [19.2, -4.6] },
     ],
-    lines: {
+        lines: {
       morning: ['صباح الخير. الدكان فتح، والبضاعة اتظبطت.', 'لو معاك محصول، أنا بشتري. لو معاك فلوس، أنا ببيع.'],
       day: ['البذور عندي، والسمك بتمنه. اختار اللي يعجبك.', 'جدّك كان بيبيع لي كل محصوله. راجل بيعرف يزرع.'],
       evening: ['بعد المغرب الدكان بيقفل، بس لو معاك حاجة مهمة خبط.', 'الشغل في الدكان بيعلمك حاجة واحدة: الناس بتحب السعر الواضح.'],
@@ -2588,7 +2588,7 @@ const NPCS = [
       { from: 14, to: 20, at: [1.6, 56.5] },
       { from: 20, to: 24, at: [3.2, 50] },
     ],
-    lines: {
+        lines: {
       morning: ['الصبح أحسن وقت للصيد. السمكة بتحب الضوء الضعيف.', 'الشخشيخة هناك. اقف على آخرها، والصنارة هتلاقيها مرمية.'],
       day: ['كل سمكة ليها وقتها. التروتة الصبح، والشار بعد العصر.', 'لو العلامة دخلت المنطقة الخضرا، اسحب على طول. متستناش.'],
       evening: ['الشلال بيعلى صوته بعد المغرب. اسمعه من هنا.', 'أنا بصطاد من عشرين سنة، ولسه بتعلم من المية.'],
@@ -3047,7 +3047,7 @@ class Room {
       }
       g.b('#4a3222', 2.0, 1.2, -RD / 2 + 0.4, 2.0, 0.08, 0.36);
       g.b('#4a3222', 2.0, 1.75, -RD / 2 + 0.4, 2.0, 0.08, 0.36);
-      this.interact = { id: 'ledger', label: 'اقرأ سجل القرية', pos: new THREE.Vector3(this.BASE.x + 0.4, this.BASE.y, this.BASE.z - 1.4), r: 2.0 };
+      this.interact = { id: 'ledger', label: 'اقرا سجل القرية', pos: new THREE.Vector3(this.BASE.x + 0.4, this.BASE.y, this.BASE.z - 1.4), r: 2.0 };
     } else if (K === 'bakery') {
       // the bakery: a stone oven, a floured counter, racks of bread
       g.b('#8d949c', -2.6, 0.9, -RD / 2 + 1.0, 3.2, 1.8, 2.0);
@@ -3081,7 +3081,7 @@ class Room {
       // a tall window behind the altar
       g.b('#3a3f46', 0, 2.1, -RD / 2 + 0.1, 1.5, 2.2, 0.1);
       glow.b('#bfe6f6', 0, 2.1, -RD / 2 + 0.16, 1.2, 1.9, 0.04);
-      this.interact = { id: 'altar', label: 'اقرأ اللوحة عند المذبح', pos: new THREE.Vector3(this.BASE.x, this.BASE.y, this.BASE.z - RD / 2 + 2.0), r: 2.2 };
+      this.interact = { id: 'altar', label: 'اقرا اللوحة اللي عند المذبح', pos: new THREE.Vector3(this.BASE.x, this.BASE.y, this.BASE.z - RD / 2 + 2.0), r: 2.2 };
     } else {
       // the shop: a counter, shelves of goods, sacks of seed
       g.b('#5a3d2a', 0, 0.9, -1.6, 5.4, 0.14, 0.9);
@@ -3142,7 +3142,7 @@ class Room {
 
   interactables() {
     const out = this.interacts || (this.interact ? [this.interact] : []);
-    return out.concat([{ id: 'exit', label: 'اخرج', pos: new THREE.Vector3(this.BASE.x, this.BASE.y, this.BASE.z + RD / 2 - 1.0), r: 2.0 }]);
+    return out.concat([{ id: 'exit', label: 'اطلع', pos: new THREE.Vector3(this.BASE.x, this.BASE.y, this.BASE.z + RD / 2 - 1.0), r: 2.0 }]);
   }
 }
 
@@ -3421,37 +3421,36 @@ class Fishing {
 /* ===== story.js ===== */
 // Alpine Life — Chapter 1: quests, flags, and the villagers' conversations.
 
-const LETTER = `إلى اللي هيفتح الصندوق ده،
+const LETTER = `للي هيفتح الصندوق ده،
 
-لو انت بتقرا الرسالة دي، يبقى أنا مش موجود، ويبقى البيت بقى بتاعك.
+لو انت بتقرا الرسالة دي يبقى أنا مش موجود، ويبقى البيت بقى بتاعك.
 
-البيت مش زي ما هو باين. فيه أوضة ورا، وفيها خزانة قفلها مش بتاع البيت ده، المفتاح عند العمدة. جواها المفكرة اللي كتبت فيها كل حاجة، ومن غيرها مش هتفهم باقي الحكاية.
+البيت مش زي ما هو باين. فيه أوضة ورا، وفيها خزانة، قفلها مش بتاع البيت ده. المفتاح عند العمدة. جواها المفكرة اللي كتبت فيها كل حاجة، ومن غيرها مش هتفهم باقي الحكاية.
 
 أنا كنت بمشي في الغابة كل يوم قبل الفجر، ومحدش كان عارف. لو عايز تعرف الباقي، ابدأ من هناك.
 
 — جدك إبراهيم`;
 
-const NOTEBOOK = `المفكرة ناقصة. أول عشر صفحات اتشالت بالسكينة، والباقي مكتوب بخط صغير:
+const NOTEBOOK = `المفكرة ناقصة. أول عشر ورقات اتشالوا بالسكينة، والباقي مكتوب بخط صغير:
 
 «١٤ مارس. الجسر القديم اتكسر تاني. لو حد صلّحه من غير ما يعرف، الخشب مش هيعيش.»
 
-«٢١ مارس. مارتن عارف أكتر من اللي بيقوله. سألته عن الطريق فوق وقال إنه مقفول من زمان.»
+«٢١ مارس. مارتن عارف أكتر من اللي بيقوله. سألته عن الطريق اللي فوق وقال لي مقفول من زمان.»
 
 «٣ أبريل. الخريطة في الصندوق. العلامة اللي على حافة الغابة مش علامة حد من القرية.»
 
-وفي آخر صفحة، بكلمات مقطوعة: «...لو وصلت لحد هنا، متكملش لوحدك.»
+وفي آخر ورقة، بكلام مقطوع: «...لو وصلت لحد هنا، متكملش لوحدك.»
 
-على ظهر المفكرة خريطة مرسومة بالإيد، وفيها علامة حمرا على حافة الغابة.`;
+وعلى ضهر المفكرة خريطة مرسومة بالإيد، وفيها علامة حمرا على حافة الغابة.`;
 
-// ---- quests ----
 const QUESTS = {
   q_home: { title: 'البيت القديم', steps: [{ t: 'ادخل البيت القديم من بابه', type: 'enter', target: 'house' }], next: 'q_box' },
-  q_box: { title: 'صندوق الجد', steps: [{ t: 'افتح صندوق الجد واقرأ الرسالة', type: 'open', target: 'box' }], next: 'q_mayor' },
-  q_mayor: { title: 'كلمة العمدة', steps: [{ t: 'كلّم العمدة مارتن في الساحة', type: 'talk', target: 'martin' }], next: 'q_bridge' },
+  q_box: { title: 'صندوق الجد', steps: [{ t: 'افتح صندوق الجد واقرا الرسالة', type: 'open', target: 'box' }], next: 'q_mayor' },
+  q_mayor: { title: 'كلمة العمدة', steps: [{ t: 'كلّم مارتن العمدة في الساحة', type: 'talk', target: 'martin' }], next: 'q_bridge' },
   q_bridge: {
     title: 'الجسر المكسور',
     steps: [
-      { t: 'هات ٣ ألواح خشب من كومة الحطب عند المخبز', type: 'collect', target: 'plank', count: 3 },
+      { t: 'هات ٣ ألواح خشب من كومة الحطب اللي عند المخبز', type: 'collect', target: 'plank', count: 3 },
       { t: 'سلّم الألواح للوكاس عند المزرعة', type: 'deliver', target: 'lukas' },
     ],
     next: 'q_key',
@@ -3473,7 +3472,7 @@ const QUESTS = {
 
 // ---- conversations ----
 // each entry is (story) => { start, nodes }; a node is { text, next } or { text, choices:[{text, goto, effect}] }
-// effects: 'start:q_x' | 'advance:q_x' | 'flag:x' | 'give:key' | 'give:bread' | 'open:box' | 'open:cupboard' | 'chapter'
+// effects: 'start:q_x' | 'advance:q_x' | 'flag:x' | 'give:key' | 'give:bread' | 'open:box' | 'open:cupboard' | 'chapter' | 'handover:item|n|npc' | 'sellall'
 const CONVERSATIONS = {
   martin: (st) => {
     if (!st.done('q_mayor') && st.has('q_mayor')) {
@@ -3488,15 +3487,15 @@ const CONVERSATIONS = {
             ],
           },
           b: {
-            text: 'مارتن: رسالة؟ الراجل ده كان بيسيب حاجات في كل حتة. بص، قبل ما نتكلم في الماضي، فيه جسر في آخر الطريق الشرقي اتكسر من الشتا. لوكاس لوحده مش قادر.',
+            text: 'مارتن: رسالة؟ الراجل ده كان بيسيب حاجات في كل حتة. بص، قبل ما نتكلم في الماضي، فيه جسر في آخر الطريق الشرقي اتكسر من الشتا. لوكاس لوحده مش قادر عليه.',
             next: 'd',
           },
           c: {
-            text: 'مارتن: القرية صغيرة، والناس بتمشي على نفس العادة. بس في حاجات اتقفلت من ساعة ما جدّك مشي، وأنا اللي قافلها.',
+            text: 'مارتن: القرية صغيرة، والناس ماشية على نفس العادة. بس فيه حاجات اتقفلت من ساعة ما جدّك مشي، وأنا اللي قافلها.',
             next: 'd',
           },
           d: {
-            text: 'مارتن: ساعد لوكاس في الجسر، وأنا مش هنسى ده. وبعدها تعالالي، عندي حاجة تخص البيت.',
+            text: 'مارتن: ساعد لوكاس في الجسر، وأنا مش هنسى لك ده. وبعدها تعالى لي، عندي حاجة تخص البيت.',
             choices: [
               { text: 'تمام، هروح للوكاس.', goto: 'e', effect: 'advance:q_mayor' },
               { text: 'مش دلوقتي، عايز أشوف البيت الأول.', goto: 'f', effect: 'advance:q_mayor' },
@@ -3523,98 +3522,87 @@ const CONVERSATIONS = {
             next: 'd',
             effect: 'give:key',
           },
-          c: { text: 'مارتن: لما يخلص تعالالي. المفتاح مش هيهرب.', end: true },
+          c: { text: 'مارتن: لما يخلص تعالى لي. المفتاح مش هيهرب.', end: true },
           d: {
-            text: 'مارتن: وفيه حاجة لازم تعرفها. في رسايل كانت بتيجي لجدّك من بره القرية، وأنا اللي كنت بوصلها. آخر تلاتة منهم ضاعوا. مش أنا اللي ضيّعتهم.',
+            text: 'مارتن: وفيه حاجة لازم تعرفها. كانت بتيجي رسايل لجدّك من بره القرية، وأنا اللي كنت بوصلها. آخر تلاتة منهم ضاعوا. مش أنا اللي ضيّعتهم.',
             choices: [
               { text: 'مين اللي كان بيبعتهم؟', goto: 'e' },
               { text: 'ليه مقلتليش من الأول؟', goto: 'f' },
             ],
           },
           e: { text: 'مارتن: مش عارف. الأسماء كانت بتتشال من الظرف. لو لقيت المفكرة، ابدأ منها.', end: true },
-          f: { text: 'مارتن: لأني مش متأكد من حاجة، ومش بحب أتكلم في اللي مش متأكد منه.', end: true },
+          f: { text: 'مارتن: لأني مش متأكد من حاجة، وأنا مش بحب أتكلم في اللي مش متأكد منه.', end: true },
         },
       };
     }
     if (st.done('q_cupboard')) {
-      return { start: 'a', nodes: { a: { text: 'مارتن: عرفت حاجة من الخزانة؟ ... لو لقيت الطريق اللي فوق، خد بالك. ده مكان مش بيرجع منه حد لوحده.', end: true } } };
+      return { start: 'a', nodes: { a: { text: 'مارتن: عرفت حاجة من الخزانة؟ ... لو لقيت الطريق اللي فوق، خد بالك. المكان ده مش بيرجع منه حد لوحده.', end: true } } };
     }
-    return { start: 'a', nodes: { a: { text: 'مارتن: أنا في مكتب البلدية لو محتاجني. البيت بتاعك دلوقتي، اعمله اللي تحبه.', end: true } } };
-  },
-
-  lukas: (st) => {
-    if (st.has('q_bridge')) {
-      const step = st.step('q_bridge');
-      if (step <= 0) {
-        const planks = st.items.plank || 0;
-        if (planks >= 3) {
-          return {
-            start: 'a',
-            nodes: {
-              a: { text: `لوكاس: إيه ده، جبت الألواح التلاتة؟ وريني... أيوه، دول كفاية.`, next: 'b' },
-              b: { text: 'لوكاس: ثانية واحدة... خلاص، الجسر بقى يمشي تاني. قول للعمدة إن الخشب مسك، هو بيسأل على كل حاجة في القرية.', end: true, effect: 'deliver:lukas' },
-            },
-          };
-        }
-        return {
-          start: 'a',
-          nodes: {
-            a: {
-              text: `لوكاس: الجسر اللي عند حافة الغابة وقع من التلج. محتاج تلات ألواح. كومة الحطب اللي عند المخبز فيها اللي يكفي.${planks ? ` (معاك ${planks} من ٣)` : ''}`,
-              end: true,
-            },
-          },
-        };
-      }
-      return { start: 'a', nodes: { a: { text: 'لوكاس: الجسر بقى كويس. قول للعمدة إن الخشب مسك.', end: true, effect: 'deliver:lukas' } } };
-    }
-    if (st.done('q_bridge')) return { start: 'a', nodes: { a: { text: 'لوكاس: الجسر شغال. البقر بقت تعدي عليه تاني، الحمد لله.', end: true } } };
-    return { start: 'a', nodes: { a: { text: 'لوكاس: أهلاً! أنا لوكاس. المزرعة دي بتاعة العيلة من زمان. لو احتجت حاجة، أنا هنا.', end: true } } };
+    return { start: 'a', nodes: { a: { text: 'مارتن: أهلاً. أنا مارتن، عمدة فالدهايم. لو محتاج حاجة رسمية، أنا في المكتب.', end: true } } };
   },
 
   anna: (st) => {
-    if (st.has('q_bread')) {
-      return { start: 'a', nodes: { a: { text: 'آنا: الرغيف معاك؟ يبقى يوصلك صوفي في بيتها اللي جنب الكنيسة. متأخرش عليه، هي بتقفل بدري.', end: true } } };
-    }
     if (st.items.bread) {
-      return { start: 'a', nodes: { a: { text: 'آنا: الرغيف في إيدك، يلا بسرعة قبل ما يبرد.', end: true } } };
+      return { start: 'a', nodes: { a: { text: 'آنا: رغيف سخن؟ خده، ده على حسابي. أنا بعمل واحد زيادة كل يوم من ساعة ما جدّك مشي.', end: true } } };
     }
     return {
       start: 'a',
       nodes: {
         a: {
-          text: 'آنا: صباح الخير! انت اللي في بيت الحاج إبراهيم، صح؟ ريحة الخبز هنا بتوصل لآخر الشارع.',
+          text: 'آنا: صباح الخير! أنا آنا، صاحبة المخبز. إنت اللي خدت بيت الحاج إبراهيم صح؟',
           choices: [
-            { text: 'ممكن أساعدك في حاجة؟', goto: 'b' },
-            { text: 'عايز أسألك عن جدّي.', goto: 'c' },
+            { text: 'أيوه. البيت محتاج شغل كتير.', goto: 'b' },
+            { text: 'فيه ريحة خبز حلوة أوي.', goto: 'c' },
           ],
         },
-        b: {
-          text: 'آنا: لو توصل الرغيف ده لصوفي، تبقى عملت معروف. هي قاعدة في البيت ومش بتنزل كتير من ساعة ما جدّك مشي.',
-          choices: [
-            { text: 'هوصّله.', goto: 'd', effect: 'start:q_bread' },
-            { text: 'مش وقته دلوقتي.', goto: 'e' },
-          ],
-        },
-        c: {
-          text: 'آنا: كان بياخد رغيفين كل يوم الفجر. واحد بياكله، وواحد كان بيحطه في شنطة ويمشي ناحية الغابة. عمري ما سألته.',
-          choices: [{ text: 'ممكن آخد الرغيف لصوفي؟', goto: 'b' }, { text: 'شكراً، هعدي عليك.', goto: 'e' }],
-        },
-        d: { text: 'آنا: خده، ولسه سخن. صوفي بتحب الرغيف السخن.', end: true, effect: 'give:bread' },
-        e: { text: 'آنا: زي ما تحب. أنا هنا كل يوم الصبح.', end: true },
+        b: { text: 'آنا: بيت جميل، بس محتاج إيد. خد رغيف وانت ماشي، ومتنساش تفطر قبل ما تشتغل.', next: 'd' },
+        c: { text: 'آنا: الفرن شغال من الفجر! خد رغيف سخن، ده أحلى حاجة هتاكلها النهاردة.', next: 'd' },
+        d: { text: 'آنا: على فكرة، لو شفت صوفي قولها إن الرغيف بتاعها مستني — هي مش بتنزل كتير.', end: true },
+      },
+    };
+  },
+
+  lukas: (st) => {
+    if (st.has('q_bridge') && st.step('q_bridge') === 1) {
+      const planks = st.items.plank || 0;
+      if (planks >= 3) {
+        return {
+          start: 'a',
+          nodes: {
+            a: { text: 'لوكاس: تلات ألواح؟ جامد! هاتهم وأنا أظبط الجسر قبل ما الدنيا تضلم.', choices: [
+              { text: 'اتفضل، التلاتة.', goto: 'b', effect: 'deliver:lukas' },
+              { text: 'استنى شوية، لسه محتاجهم.', goto: 'c' } ] },
+            b: { text: 'لوكاس: تمام كده. الجسر هيرجع زي الأول. روح قول للعمدة.', end: true },
+            c: { text: 'لوكاس: ماشي، بس الجسر مستني.', end: true },
+          },
+        };
+      }
+      return { start: 'a', nodes: { a: { text: `لوكاس: لسه محتاج ٣ ألواح. معاك ${planks}. كومة الحطب عند المخبز.`, end: true } } };
+    }
+    if (st.done('q_bridge')) {
+      return { start: 'a', nodes: { a: { text: 'لوكاس: الجسر بقى تمام. الناس بقت تعدّي من عليه تاني، شكراً ليك.', end: true } } };
+    }
+    return {
+      start: 'a',
+      nodes: {
+        a: { text: 'لوكاس: أهلاً! إنت اللي ورث بيت الحاج إبراهيم؟', choices: [
+          { text: 'أيوه. إيه أخبار المزرعة؟', goto: 'b' },
+          { text: 'إيه حكاية الجسر؟', goto: 'c' } ] },
+        b: { text: 'لوكاس: البقر كويسة، بس الحشيش غالي. لو لقيت وقت، عدّي عليّ في المزرعة.', end: true },
+        c: { text: 'لوكاس: اتكسر من الشتا. محتاج ألواح خشب، والعمدة مش بيرسل حد.', end: true },
       },
     };
   },
 
   emma: (st) => {
     if (st.done('q_cupboard')) {
-      return { start: 'a', nodes: { a: { text: 'إيما: عرفت حاجة من المفكرة؟ أنا قلتلك إن في سر. خد بالك من الغابة، بجد.', end: true } } };
+      return { start: 'a', nodes: { a: { text: 'إيما: عرفت حاجة من المفكرة؟ أنا قلتلك إن فيه سر. خد بالك من الغابة بجد.', end: true } } };
     }
     return {
       start: 'a',
       nodes: {
         a: {
-          text: 'إيما: أنت الجديد! أنا إيما. بشوفك ماشي في الساحة من الصبح.',
+          text: 'إيما: إنت الجديد! أنا إيما. بشوفك ماشي في الساحة من الصبح.',
           choices: [
             { text: 'البيت قديم شوية، مش عارف أبدأ منين.', goto: 'b' },
             { text: 'تعرفي حاجة عن جدّي؟', goto: 'c' },
@@ -3631,42 +3619,39 @@ const CONVERSATIONS = {
       return {
         start: 'a',
         nodes: {
-          a: { text: 'صوفي: رغيف من آنا؟ الله يكرمك. أنا مش بنزل كتير من ساعة ما المكتبة اتقفلت.', next: 'b' },
-          b: {
-            text: 'صوفي: خد بالك، أنا كنت أمينة مكتبة القرية. لو لقيت ورقة قديمة أو خريطة، جيبهالي. أنا بعرف خطوط الناس هنا.',
-            end: true,
-            effect: 'advance:q_bread',
-          },
+          a: { text: 'صوفي: رغيف من آنا؟ ربنا يكرمك. أنا مش بنزل كتير من ساعة ما المكتبة اتقفلت.', next: 'b' },
+          b: { text: 'صوفي: بص... أنا كنت أمينة مكتبة القرية. لو لقيت ورقة قديمة أو خريطة، جيبهالي. أنا بعرف خطوط الناس هنا.', end: true, effect: 'advance:q_bread' },
         },
       };
     }
-    return { start: 'a', nodes: { a: { text: 'صوفي: أهلاً. أنا صوفي. لو احتجت حاجة من المكتبة، هي مقفولة بس الكتب لسه جوه.', end: true } } };
+    return { start: 'a', nodes: { a: { text: 'صوفي: أهلاً... أنا صوفي. لو محتاج حاجة من المكتبة، هي مقفولة، بس الكتب لسه جواها.', end: true } } };
   },
+
   ilias: (st) => {
     if (st.done('q_ilias')) {
-      return { start: 'a', nodes: { a: { text: 'إلياس: الباب بقى بيتزحلق ناعم. لو سمعت صوت صرير تاني، أنا هنا.', end: true } } };
+      return { start: 'a', nodes: { a: { text: 'إلياس: الباب بقى بيتزحلق ناعم. لو سمعت صرير تاني، أنا هنا.', end: true } } };
     }
     if (st.has('q_ilias')) {
       const planks = st.items.plank || 0;
       if (planks >= 2) {
         return { start: 'a', nodes: {
-          a: { text: 'إلياس: لوحين خشب؟ أيوه ده اللي محتاجه. هاتهم.', choices: [
+          a: { text: 'إلياس: لوحين؟ أيوه، ده اللي محتاجه. هاتهم.', choices: [
             { text: 'اتفضل، اللوحين.', goto: 'b', effect: 'handover:plank|2|ilias' },
             { text: 'استنى، محتاجهم حاجة تانية.', goto: 'c' } ] },
-          b: { text: 'إلياس: تمام. الباب هيبقى زي الجديد. ولو احتجت حديد في يوم، أنا في الورشة من الصبح.', end: true },
+          b: { text: 'إلياس: تمام. الباب هيبقى زي الجديد. ولو احتجت حديد يوم، أنا في الورشة من الصبح.', end: true },
           c: { text: 'إلياس: خد وقتك. الورشة مفتوحة.', end: true } } };
       }
-      return { start: 'a', nodes: { a: { text: `إلياس: لسه محتاج لوحين خشب. معاك ${planks}. كومة الحطب عند المخبز.`, end: true } } };
+      return { start: 'a', nodes: { a: { text: `إلياس: لسه عايز لوحين خشب. معاك ${planks}. الحطب عند المخبز.`, end: true } } };
     }
     return { start: 'a', nodes: {
-      a: { text: 'إلياس: أنا إلياس، الحداد. بسمع صوت الباب بتاع البيت القديم من هنا، بيتزحلق على مهل.', choices: [
+      a: { text: 'إلياس: أنا إلياس، الحداد. بسمع باب البيت القديم من هنا وهو بيتزحلق.', choices: [
         { text: 'تقدر تصلحه؟', goto: 'b' },
         { text: 'إيه أخبار القرية؟', goto: 'c' } ] },
-      b: { text: 'إلياس: الباب محتاج لوحين خشب. جيبهم من كومة الحطب اللي عند المخبز، وأنا أركّبهم.', choices: [
+      b: { text: 'إلياس: عايز لوحين خشب. جيبهم من كومة الحطب عند المخبز، وأنا أركّبهم.', choices: [
         { text: 'ماشي، هجيبهم.', goto: 'd', effect: 'start:q_ilias' },
         { text: 'مش دلوقتي.', goto: 'e' } ] },
       c: { text: 'إلياس: القرية زي السندان. باردة من بره، وسخنة من جوه. محدش بيقول اللي في نفسه.', next: 'b' },
-      d: { text: 'إلياس: خد بالك وانت بتشيلهم، الخشب القديم بيتكسر بسرعة.', end: true },
+      d: { text: 'إلياس: خد بالك وانت شايلهم، الخشب القديم بيتكسر بسرعة.', end: true },
       e: { text: 'إلياس: تمام. الباب مش هيهرب.', end: true } } };
   },
 
@@ -3674,18 +3659,18 @@ const CONVERSATIONS = {
     const has = ['carrot', 'potato', 'cabbage'].some((c) => (st.items[c] || 0) > 0) || (st.items.fish || 0) > 0;
     if (!st.has('q_clara') && !st.done('q_clara')) {
       return { start: 'a', nodes: {
-        a: { text: 'كلارا: أهلاً بيك في الدكان. أنا كلارا. جدّك كان بيبيع لي كل محصوله، وأنا بدفع السعر من غير فصال.', choices: [
+        a: { text: 'كلارا: أهلاً بيك في الدكان. أنا كلارا. جدّك كان بيبيع لي كل محصوله، وأنا بدفع من غير فصال.', choices: [
           { text: 'عايز أبيع محصول.', goto: 'b', effect: 'start:q_clara' },
           { text: 'إيه اللي عندك للبيع؟', goto: 'c' } ] },
-        b: { text: has ? 'كلارا: هات اللي معاك. البذور في الرفوف، والبيع عند الكاونتر.' : 'كلارا: لسه مفيش محصول معاك. خد بذور من الرفوف، ازرع في الأرض ورا البيت، وتعالى.', choices: has
+        b: { text: has ? 'كلارا: هات اللي معاك. البذور على الرفوف، والبيع عند الكاونتر.' : 'كلارا: لسه مفيش حاجة معاك. خد بذور من الرفوف، ازرع ورا البيت، وتعالى.', choices: has
           ? [{ text: 'بيع اللي معايا.', goto: 'd', effect: 'sellall' }, { text: 'مش دلوقتي.', goto: 'e' }]
           : [{ text: 'تمام، هجيب بذور.', goto: 'e' }] },
-        c: { text: 'كلارا: بذور جزر وبطاطس وملفوف. وبشتري كل حاجة تطلع من الأرض أو من البحيرة.', next: 'a' },
+        c: { text: 'كلارا: بذور جزر وبطاطس وملفوف. وبشتري أي حاجة تطلع من الأرض أو من البحيرة.', next: 'a' },
         d: { text: 'كلارا: اتفقنا. الباقي عندك في الشنطة.', end: true },
         e: { text: 'كلارا: خد وقتك. الدكان مفتوح للظهر.', end: true } } };
     }
     return { start: 'a', nodes: {
-      a: { text: 'كلارا: أهلاً تاني. تحب تبيع اللي معاك، ولا تشتري بذور؟', choices: [
+      a: { text: 'كلارا: أهلاً تاني. تبيع اللي معاك، ولا تشتري بذور؟', choices: [
         { text: 'بيع المحصول.', goto: 'b', effect: 'sellall' },
         { text: 'أشتري بذور.', goto: 'c' } ] },
       b: { text: 'كلارا: اتباع. فلوسك في جيبك.', end: true },
@@ -3697,7 +3682,7 @@ const CONVERSATIONS = {
       return { start: 'a', nodes: {
         a: { text: 'نوح: شفتك بتصطاد. مش وحش. البحيرة دي بتدي اللي بيستنى.', choices: [
           { text: 'إيه أحسن وقت للصيد؟', goto: 'b' },
-          { text: 'في حاجة في الشلال؟', goto: 'c' } ] },
+          { text: 'فيه حاجة في الشلال؟', goto: 'c' } ] },
         b: { text: 'نوح: الصبح بدري وبعد العصر. في النص الشمس عالية والسمكة بتنزل تحت.', end: true },
         c: { text: 'نوح: الشلال؟ المية بتحكي لكل واحد حاجة. جدّك كان بيقف عنده بالساعات.', end: true } } };
     }
@@ -3707,13 +3692,13 @@ const CONVERSATIONS = {
           a: { text: 'نوح: طلّعت سمكة؟ ورّيني.', choices: [
             { text: 'أيوه، أول واحدة.', goto: 'b', effect: 'advance:q_noah' },
             { text: 'لسه بدرب.', goto: 'c' } ] },
-          b: { text: 'نوح: كويس. الصياد اللي بيصطاد مرة، بيفضل صياد. لو عايز تبيعها، كلارا في الدكان.', end: true },
+          b: { text: 'نوح: كويس. اللي صاد مرة، بيفضل صياد. لو عايز تبيعها، كلارا في الدكان.', end: true },
           c: { text: 'نوح: خد وقتك. العلامة الخضرا هي كل الحكاية.', end: true } } };
       }
-      return { start: 'a', nodes: { a: { text: 'نوح: الصنارة على الشخشيخة. اقف على آخرها واضغط «ارمي الصنارة».', end: true } } };
+      return { start: 'a', nodes: { a: { text: 'نوح: الصنارة على الشخشيخة. اقف على آخرها ودوس «ارمي الصنارة».', end: true } } };
     }
     return { start: 'a', nodes: {
-      a: { text: 'نوح: أنا نوح. بصطاد في البحيرة دي من قبل ما تتولد. أنت اللي ورث بيت الحاج إبراهيم؟', choices: [
+      a: { text: 'نوح: أنا نوح. بصطاد في البحيرة دي من قبل ما تتولد. إنت اللي ورث بيت الحاج إبراهيم؟', choices: [
         { text: 'أيوه. إيه اللي في البحيرة؟', goto: 'b' },
         { text: 'إيه صوت الشلال ده؟', goto: 'c' } ] },
       b: { text: 'نوح: تروتة وكارب وشار، وسمكة دهبية بيشوفها واحد في السنة. الصنارة مرمية على الشخشيخة — جرّب.', choices: [
@@ -3724,7 +3709,6 @@ const CONVERSATIONS = {
       e: { text: 'نوح: البحيرة مستنياك.', end: true } } };
   },
 };
-
 
 // ---- the story engine ----
 class Story {
@@ -4350,7 +4334,7 @@ class UI {
     $('btnResume').addEventListener('click', () => this.hooks.onResume && this.hooks.onResume());
     $('btnSave').addEventListener('click', () => this.hooks.onSave && this.hooks.onSave());
     $('btnReset').addEventListener('click', () => {
-      if (confirm('تبدأ من جديد؟ التقدم المحفوظ هيتمسح.')) this.hooks.onReset && this.hooks.onReset();
+      if (confirm('هتبدأ من الأول؟ التقدم المحفوظ هيتمسح.')) this.hooks.onReset && this.hooks.onReset();
     });
     $('btnSound').addEventListener('click', () => this.hooks.onSound && this.hooks.onSound());
     for (const b of $('qualitySeg').querySelectorAll('button')) b.addEventListener('click', () => this.hooks.onQuality && this.hooks.onQuality(b.dataset.q));
@@ -4881,9 +4865,9 @@ function currentAction() {
       if (d < it.r && d < bd) { bd = d; best = it; }
     }
     if (!best) return null;
-    if (best.id === 'box' && state.boxOpened) return { label: 'اقرأ الرسالة', run: () => doInteriorAction('box') };
+    if (best.id === 'box' && state.boxOpened) return { label: 'اقرا الرسالة', run: () => doInteriorAction('box') };
     if (best.id === 'cupboard') {
-      if (state.cupboardOpened) return { label: 'اقرأ المفكرة', run: () => doInteriorAction('cupboard') };
+      if (state.cupboardOpened) return { label: 'اقرا المفكرة', run: () => doInteriorAction('cupboard') };
       return { label: story.flags.key ? 'افتح الخزانة بالمفتاح' : 'الخزانة مقفولة', run: () => doInteriorAction('cupboard') };
     }
     return { label: best.label, run: () => doInteriorAction(best.id) };
@@ -5118,7 +5102,7 @@ const ui = new UI({
   onPlay: (cont) => startGame(cont),
   onResume: () => ui.openMenu(false),
   onMenu: () => { ui.openMenu(!ui.menuOpen); if (!ui.menuOpen) saveGame(); },
-  onSave: () => { saveGame(); ui.toast('تم الحفظ'); },
+  onSave: () => { saveGame(); ui.toast('اتحفظ'); },
   onReset: () => { localStorage.removeItem(SAVE_KEY); OLD_KEYS.forEach((k) => localStorage.removeItem(k)); location.reload(); },
   onJournal: () => { if (ui.journalOpen) ui.closeJournal(); else ui.openJournal(journalHTML()); },
   onMap: () => {
@@ -5334,7 +5318,7 @@ function startGame(continueSave) {
   state.started = true;
   ui.showHUD();
   ui.setZone(player.zone);
-  if (continueSave && savedGame) ui.toast('رجعت من حيث توقفت');
+  if (continueSave && savedGame) ui.toast('رجعت لمكانك، كمّل');
   saveGame();
 }
 
@@ -5434,7 +5418,7 @@ requestAnimationFrame(frame);
 setTimeout(() => ui.hideLoading(), 260);
 
 window.__alpine = {
-  build: 'alpine-2026-12-17T1850',
+  build: 'alpine-2026-12-17T1915',
   world, player, npcs, scene, renderer, state, ui, story, interior, fishing, farm, mapView, activeTarget, placeNameAt,
   castRod, strikeRod, journal: () => journalHTML(),
   setHour: (h) => world.setClock(h),

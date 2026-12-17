@@ -509,8 +509,6 @@ body.side-left #btnTalk { right: auto; left: calc(58px * var(--btn)); }
 <script type="module">
 import * as THREE from './three.module.js';
 import { mergeGeometries } from './BufferGeometryUtils.js';
-import { GLTFLoader } from './GLTFLoader.js';
-import { clone as cloneSkinned } from './SkeletonUtils.js';
 
 /* ===== lib.js ===== */
 // Alpine Life — shared helpers: math, procedural noise, geometry builder, canvas textures.
@@ -790,358 +788,8 @@ function signMesh(text, opts = {}) {
 }
 
 
-/* ===== assets.js ===== */
-// Alpine Life — real 3D assets.
-// CC0 packs by Quaternius (quaternius.com), mirrored as glTF: trees, rocks, village props,
-// farm buildings and two rigged, animated villagers. The hand-built geometry stays as the
-// fallback: the world is playable before a single byte of model data arrives, then upgrades
-// itself in place once the meshes are ready.
-
-
-
-
-
-const DIR = 'assets/models/';
-
-// short key -> file in assets/models (see assets/models/LICENSES.md for the pack each one came from)
-const FILES = {
-  pine1: 'quaternius-stylized-nature-megakit__pine_1',
-  pine2: 'quaternius-stylized-nature-megakit__pine_2',
-  pine3: 'quaternius-stylized-nature-megakit__pine_3',
-  pine4: 'quaternius-stylized-nature-megakit__pine_4',
-  pine5: 'quaternius-stylized-nature-megakit__pine_5',
-  tree1: 'quaternius-stylized-nature-megakit__common_tree_1',
-  tree3: 'quaternius-stylized-nature-megakit__common_tree_3',
-  dead1: 'quaternius-stylized-nature-megakit__dead_tree_1',
-  twist2: 'quaternius-stylized-nature-megakit__twisted_tree_2',
-  birch1: 'quaternius-ultimate-nature__birch_tree_1',
-  birch2: 'quaternius-ultimate-nature__birch_tree_2',
-  birch3: 'quaternius-ultimate-nature__birch_tree_3',
-  birchSnow1: 'quaternius-ultimate-nature__birch_tree_snow_1',
-  birchSnow2: 'quaternius-ultimate-nature__birch_tree_snow_2',
-  birchSnow3: 'quaternius-ultimate-nature__birch_tree_snow_3',
-  birchDead: 'quaternius-ultimate-nature__birch_tree_dead_snow_1',
-  leaf1: 'quaternius-simplenature__tree1',
-  leaf2: 'quaternius-simplenature__tree2',
-  leaf3: 'quaternius-simplenature__tree4',
-  bushA: 'quaternius-simplenature__bush1',
-  bushB: 'quaternius-simplenature__bush3',
-  grassA: 'quaternius-simplenature__grass1',
-  grassB: 'quaternius-simplenature__grass3',
-  rockA: 'quaternius-simplenature__rock1',
-  rockB: 'quaternius-simplenature__rock3',
-  rockM1: 'quaternius-stylized-nature-megakit__rock_medium_1',
-  rockM2: 'quaternius-stylized-nature-megakit__rock_medium_2',
-  rockM3: 'quaternius-stylized-nature-megakit__rock_medium_3',
-  pebble1: 'quaternius-stylized-nature-megakit__pebble_round_1',
-  pebble2: 'quaternius-stylized-nature-megakit__pebble_square_1',
-  grassS: 'quaternius-stylized-nature-megakit__grass_common_short',
-  grassT: 'quaternius-stylized-nature-megakit__grass_common_tall',
-  bush: 'quaternius-stylized-nature-megakit__bush_common',
-  bushFl: 'quaternius-stylized-nature-megakit__bush_common_flowers',
-  fern: 'quaternius-stylized-nature-megakit__fern_1',
-  plantBig: 'quaternius-stylized-nature-megakit__plant_1_big',
-  mushroom: 'quaternius-stylized-nature-megakit__mushroom_common',
-  clover: 'quaternius-stylized-nature-megakit__clover_1',
-  flowerGrp: 'quaternius-stylized-nature-megakit__flower_4_group',
-  barrel: 'quaternius-medievalvillage__barrel',
-  crate: 'quaternius-medievalvillage__crate',
-  cart: 'quaternius-medievalvillage__cart',
-  bench1: 'quaternius-medievalvillage__bench_1',
-  bonfire: 'quaternius-medievalvillage__bonfire',
-  cauldron: 'quaternius-medievalvillage__cauldron',
-  hay: 'quaternius-medievalvillage__hay',
-  stall1: 'quaternius-medievalvillage__market_stand_1',
-  stall2: 'quaternius-medievalvillage__market_stand_2',
-  bag: 'quaternius-medievalvillage__bag',
-  package1: 'quaternius-medievalvillage__package_1',
-  fenceV: 'quaternius-medievalvillage__fence',
-  rockSmall1: 'quaternius-medievalvillage__rock_1',
-  rockSmall2: 'quaternius-medievalvillage__rock_2',
-  well: 'quaternius-farm-buildings__well',
-  barn: 'quaternius-farm-buildings__barn',
-  windmill: 'quaternius-farm-buildings__windmill',
-  silo: 'quaternius-farm-buildings__silo',
-  coop: 'quaternius-farm-buildings__chicken_coop',
-  fence2: 'quaternius-farm-buildings__fence2',
-  // interior
-  tableL: 'quaternius-fantasy-props-megakit__table_large',
-  shelf: 'quaternius-ultimatehomeinterior__bookshelf',
-  carpet: 'quaternius-ultimatehomeinterior__carpet_round',
-};
-
-// models whose own palette fights the alpine look get a hand-picked colour
-const RECOLOR = {
-  RoofTiles: '#4b4f57',
-  RoofTiles_Red: '#7d3d2e',
-  RoofBlack: '#3a3d44',
-  Plaster: '#e7dcc4',
-  Beige: '#e7dcc4',
-  Wood_Side: '#8a6a46',
-  WoodSide: '#8a6a46',
-  Stone_Dark: '#6f767f',
-  Stone_Light: '#9aa2a9',
-};
-
-/* one binary pack for the whole model set: a single download on mobile */
-let packBuf = null, packIndex = null, packStart = 0, packTried = null;
-
-function ensurePack() {
-  if (packTried) return packTried;
-  packTried = (async () => {
-    try {
-      const res = await fetch('assets/models/pack.bin');
-      if (!res.ok) throw new Error('no pack');
-      const ab = await res.arrayBuffer();
-      const idxLen = new DataView(ab).getUint32(0, true);
-      const idx = JSON.parse(new TextDecoder().decode(new Uint8Array(ab, 4, idxLen)));
-      packBuf = ab;
-      packIndex = idx.files || idx;
-      packStart = 4 + idxLen;
-      return true;
-    } catch (err) {
-      packBuf = null; packIndex = null;
-      return false;
-    }
-  })();
-  return packTried;
-}
-
-function parsePacked(file) {
-  return new Promise((resolve, reject) => {
-    const e = packIndex[file];
-    if (!e) { reject(new Error('not in pack: ' + file)); return; }
-    const slice = packBuf.slice(packStart + e[0], packStart + e[0] + e[1]);
-    gltfLoader.parse(slice, '', resolve, reject);
-  });
-}
-
-async function loadGltf(file) {
-  const ok = await ensurePack();
-  if (ok && packIndex && packIndex[file]) return parsePacked(file);
-  return gltfLoader.loadAsync(DIR + file + '.glb');
-}
-
-const geoCache = new Map();     // key -> {geo, h, w, d, r}
-const inflight = new Map();
-const gltfLoader = new GLTFLoader();
-const assets = { wanted: 0, loaded: 0, failed: 0, ready: false, keys: [] };
-
-function shadeColor(name, matColor) {
-  const rec = RECOLOR[name];
-  const c = new THREE.Color(1, 1, 1);
-  if (rec) c.set(rec).convertSRGBToLinear();
-  else if (matColor) c.copy(matColor);
-  return c;
-}
-
-// Flatten a loaded glTF scene into one vertex-coloured geometry: base on the ground,
-// centred on x/z, exactly 1 unit tall. One material for every model in the game.
-function bake(root) {
-  root.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(root);
-  const size = box.getSize(new THREE.Vector3());
-  const h = Math.max(size.y, 0.0001);
-  const parts = [];
-  root.traverse((o) => {
-    if (!o.isMesh || !o.geometry) return;
-    const src = o.geometry;
-    const geo = src.clone();
-    geo.applyMatrix4(o.matrixWorld);
-    const mat = Array.isArray(o.material) ? o.material[0] : o.material;
-    const col = shadeColor(mat && mat.name, mat && mat.color);
-    const n = geo.attributes.position.count;
-    const hasV = !!geo.attributes.color;
-    const arr = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) {
-      if (hasV) {
-        arr[i * 3] = geo.attributes.color.getX(i) * col.r;
-        arr[i * 3 + 1] = geo.attributes.color.getY(i) * col.g;
-        arr[i * 3 + 2] = geo.attributes.color.getZ(i) * col.b;
-      } else {
-        arr[i * 3] = col.r; arr[i * 3 + 1] = col.g; arr[i * 3 + 2] = col.b;
-      }
-    }
-    geo.setAttribute('color', new THREE.BufferAttribute(arr, 3));
-    for (const k of Object.keys(geo.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'color') geo.deleteAttribute(k);
-    geo.morphAttributes = {};
-    parts.push(geo.index ? geo.toNonIndexed() : geo);
-  });
-  if (!parts.length) return null;
-  const merged = mergeGeometries(parts, false);
-  if (!merged) return null;
-  merged.computeBoundingBox();
-  const bb = merged.boundingBox;
-  const cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2, by = bb.min.y;
-  merged.translate(-cx, -by, -cz);
-  const s = 1 / h;
-  merged.scale(s, s, s);
-  merged.computeBoundingBox();
-  merged.computeBoundingSphere();
-  return { geo: merged, h, w: size.x, d: size.z, r: Math.max(size.x, size.z) / h / 2 };
-}
-
-function loadModel(key) {
-  if (geoCache.has(key)) return Promise.resolve(geoCache.get(key));
-  if (inflight.has(key)) return inflight.get(key);
-  const file = FILES[key];
-  if (!file) return Promise.resolve(null);
-  const p = loadGltf(file)
-    .then((g) => {
-      const out = bake(g.scene);
-      geoCache.set(key, out);
-      assets.loaded++;
-      return out;
-    })
-    .catch((err) => {
-      assets.failed++;
-      geoCache.set(key, null);
-      console.warn('[assets] could not load', key, err && err.message);
-      return null;
-    });
-  inflight.set(key, p);
-  return p;
-}
-
-function model(key) { return geoCache.get(key) || null; }
-
-function preload(keys) {
-  assets.wanted = keys.length;
-  assets.keys = keys.slice();
-  return Promise.all(keys.map(loadModel)).then(() => {
-    assets.ready = assets.loaded > 0;
-    return assets;
-  });
-}
-
-function modelMaterial() {
-  if (!modelMaterial.mat) modelMaterial.mat = new THREE.MeshLambertMaterial({ vertexColors: true });
-  return modelMaterial.mat;
-}
-
-// One draw call per species: [x, z, rotY, height] or [x, z, rotY, height, yOffset]
-function instanced(key, list, opts = {}) {
-  const m = model(key);
-  if (!m || !list.length) return null;
-  const mesh = new THREE.InstancedMesh(m.geo, opts.material || modelMaterial(), list.length);
-  const mat = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), sc = new THREE.Vector3();
-  const e = new THREE.Euler();
-  list.forEach((it, i) => {
-    const [x, z, ry, hgt, yOff] = it;
-    p.set(x, (yOff || 0), z);
-    e.set(0, ry || 0, 0);
-    q.setFromEuler(e);
-    sc.set(hgt, hgt, hgt);
-    mat.compose(p, q, sc);
-    mesh.setMatrixAt(i, mat);
-  });
-  mesh.instanceMatrix.needsUpdate = true;
-  mesh.castShadow = opts.castShadow !== false;
-  mesh.receiveShadow = !!opts.receiveShadow;
-  mesh.frustumCulled = true;
-  return mesh;
-}
-
-function prop(key, x, z, rotY, height, y = 0) {
-  const m = model(key);
-  if (!m) return null;
-  const mesh = new THREE.Mesh(m.geo, modelMaterial());
-  mesh.scale.setScalar(height);
-  mesh.position.set(x, y, z);
-  mesh.rotation.y = rotY || 0;
-  mesh.castShadow = true;
-  mesh.receiveShadow = false;
-  return mesh;
-}
-
-/* ------------------------------------------------------------------ */
-/* rigged villagers                                                    */
-/* ------------------------------------------------------------------ */
-
-const CHAR_FILES = {
-  male: 'char__casual_male',
-  female: 'char__casual_female',
-};
-const charCache = new Map();
-const charInflight = new Map();
-
-function loadCharacter(kind) {
-  const file = CHAR_FILES[kind] || CHAR_FILES.male;
-  if (charCache.has(file)) return Promise.resolve(charCache.get(file));
-  if (charInflight.has(file)) return charInflight.get(file);
-  const p = loadGltf(file)
-    .then((g) => {
-      charCache.set(file, g);
-      return g;
-    })
-    .catch((err) => {
-      console.warn('[assets] character failed', file, err && err.message);
-      charCache.set(file, null);
-      return null;
-    });
-  charInflight.set(file, p);
-  return p;
-}
-
-const C = (hex) => new THREE.Color(hex).convertSRGBToLinear();
-
-// Swap the hand-built rig for the animated model once it arrives. The rig keeps the same
-// interface, so the player and every villager animate with real skeletons and keep their
-// own palette: coat, trousers, skin, hair.
-function attachCharacter(rig, pal, opts = {}) {
-  const kind = opts.female ? 'female' : 'male';
-  const build = (g) => {
-    if (!g || rig.gltf) return;
-    const inst = cloneSkinned(g.scene);
-    inst.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(inst);
-    const h = Math.max(box.max.y - box.min.y, 0.0001);
-    const s = 1.78 / h;
-    inst.scale.setScalar(s);
-    inst.position.y = -box.min.y * s;
-    const cols = {
-      skin: C(pal.skin || '#e8b48c'),
-      face: C(pal.skin || '#e8b48c').multiplyScalar(1.06),
-      shirt: C(pal.coat || '#3f6b73'),
-      pants: C(pal.trouser || '#2f3542'),
-      belt: C(pal.coatDark || '#2f5158'),
-      hair: C(pal.hair || '#3a2a20'),
-    };
-    inst.traverse((o) => {
-      if (!o.isMesh) return;
-      const name = (o.material && o.material.name ? o.material.name : '').toLowerCase();
-      let col = null;
-      if (name.indexOf('skin') >= 0) col = cols.skin;
-      else if (name.indexOf('face') >= 0) col = cols.face;
-      else if (name.indexOf('shirt') >= 0) col = cols.shirt;
-      else if (name.indexOf('pant') >= 0) col = cols.pants;
-      else if (name.indexOf('belt') >= 0) col = cols.belt;
-      else if (name.indexOf('hair') >= 0) col = cols.hair;
-      const m = new THREE.MeshLambertMaterial({ color: col || (o.material.color ? o.material.color.clone() : new THREE.Color(0xcccccc)) });
-      o.material = m;
-      o.castShadow = true;
-      o.receiveShadow = false;
-      o.frustumCulled = false;
-    });
-    const mixer = new THREE.AnimationMixer(inst);
-    const byName = {};
-    for (const clip of g.animations) byName[clip.name] = clip;
-    const idle = mixer.clipAction(byName.Idle || g.animations[0]);
-    const walk = byName.Walk ? mixer.clipAction(byName.Walk) : null;
-    idle.play();
-    if (walk) { walk.play(); walk.setEffectiveWeight(0); }
-    rig.gltf = { root: inst, mixer, idle, walk, blend: 0 };
-    rig.body.visible = false;
-    rig.group.add(inst);
-  };
-  loadCharacter(kind).then(build);
-  return rig;
-}
-
-
 /* ===== character.js ===== */
 // Alpine Life — the villager rig, shared by the player and the NPCs.
-
 
 
 const MAT = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -1285,18 +933,6 @@ function createCharacter(p = {}) {
     const speed = opts.speed || 0;              // 0..1 of walk speed
     const running = !!opts.running;
     state.t += dt;
-    if (rig.gltf) {
-      const g = rig.gltf;
-      g.mixer.update(dt);
-      const want = clamp(speed * 1.9, 0, 1);
-      g.blend = lerp(g.blend, want, clamp(dt * 8, 0, 1));
-      if (g.walk) {
-        g.walk.setEffectiveWeight(g.blend);
-        g.walk.timeScale = running ? 1.6 : 1.0 + speed * 0.25;
-      }
-      g.idle.setEffectiveWeight(1 - g.blend * 0.85);
-      g.idle.timeScale = 1;
-    }
     const freq = running ? 11.5 : 8.2;
     state.phase += dt * freq * clamp(speed * 1.35, 0, 1.4);
     const ph = state.phase;
@@ -1332,15 +968,12 @@ function createCharacter(p = {}) {
     }
   }
 
-  const rig = { group: root, body, head, torso, armL, armR, handR, legL, legR, update, palette: pal, gltf: null };
-  attachCharacter(rig, pal, { female: !!p.female });
-  return rig;
+  return { group: root, body, head, torso, armL, armR, handR, legL, legR, update, palette: pal };
 }
 
 
 /* ===== world.js ===== */
 // Alpine Life — the world of Waldheim: terrain, sky, village, forest, weather.
-
 
 
 
@@ -1419,7 +1052,6 @@ class World {
     this.buildForest();
     this.buildSnow();
     this.update(0, { camera: null });
-    this.loadRealAssets();
   }
 
   setIndoor(on) { this.indoor = !!on; }
@@ -2346,9 +1978,6 @@ World.prototype.buildForest = function () {
   };
   this.pines = mkInstanced(pineGeometry(), pines, true);
   this.larches = mkInstanced(larchGeometry(), larches, false);
-  this.pineList = pines;
-  this.larchList = larches;
-  this.modelTrees = [];
 
   // scattered rocks and snowy bushes around the village edge
   const g = new GB();
@@ -2362,15 +1991,6 @@ World.prototype.buildForest = function () {
   const rocks = new THREE.Mesh(g.build(), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
   rocks.castShadow = true;
   this.scene.add(rocks);
-  this.rocksMesh = rocks;
-  this.rockSpots = [];
-  const R2 = mulberry(4242);
-  for (let i = 0; i < 150; i++) {
-    const a = R2() * TAU, r = 22 + Math.pow(R2(), 0.8) * 95;
-    const x = Math.cos(a) * r, z = Math.sin(a) * r;
-    if (Math.hypot(x, z) < 21) continue;
-    this.rockSpots.push([x, z, R2() * TAU, 0.5 + R2() * 1.3]);
-  }
 };
 
 /* ------------------------------------------------------------------ */
@@ -2626,127 +2246,6 @@ World.prototype.resolve = function (x, z, radius) {
   return [nx, nz];
 };
 
-/* ------------------------------------------------------------------ */
-/* real CC0 models: the hand-built forest and props are swapped out    */
-/* once the glTF assets have arrived                                   */
-/* ------------------------------------------------------------------ */
-
-World.prototype.loadRealAssets = function () {
-  const keys = [
-    'pine1', 'pine2', 'pine3', 'pine4', 'pine5', 'tree1', 'tree3', 'dead1', 'twist2',
-    'birch1', 'birch2', 'birchDead', 'birchSnow1', 'birchSnow2', 'birchSnow3',
-    'rockM1', 'rockM2', 'rockM3', 'pebble1', 'pebble2',
-    'grassS', 'grassT', 'grassA', 'grassB', 'bush', 'bushA', 'bushB', 'bushFl', 'fern', 'plantBig', 'mushroom', 'clover', 'flowerGrp',
-    'barrel', 'crate', 'cart', 'bench1', 'bonfire', 'cauldron', 'hay', 'stall1', 'stall2',
-    'bag', 'package1', 'fenceV', 'rockSmall1', 'rockSmall2',
-    'well', 'windmill', 'silo', 'coop', 'fence2',
-  ];
-  preload(keys).then(() => {
-    try { this.applyRealAssets(); } catch (err) { console.warn('[world] asset swap failed', err); }
-  });
-};
-
-World.prototype.applyRealAssets = function () {
-  if (!assets.ready) return;
-  const R = mulberry(9001);
-  const add = (mesh) => { if (mesh) { this.scene.add(mesh); this.modelMeshes.push(mesh); } return mesh; };
-  this.modelMeshes = this.modelMeshes || [];
-
-  /* ---- forest: split into sectors so the camera can cull whole chunks ---- */
-  const pineKeys = ['pine1', 'pine2', 'pine3', 'pine4', 'pine5'];
-  const birchKeys = ['birchSnow1', 'birchSnow2', 'birchSnow3', 'birch1', 'birch2', 'birchDead', 'leaf1', 'leaf2', 'leaf3', 'tree1', 'tree3', 'twist2', 'dead1'];
-  const SECTORS = 8;
-  const buckets = new Map();
-  const push = (key, sector, item) => {
-    const k = key + '#' + sector;
-    if (!buckets.has(k)) buckets.set(k, { key, list: [] });
-    buckets.get(k).list.push(item);
-  };
-  const sectorOf = (x, z) => Math.floor(((Math.atan2(z, x) + PI) / TAU) * SECTORS) % SECTORS;
-  for (const [x, z, sc, ry] of (this.pineList || [])) {
-    if (Math.hypot(x, z) > 62 && R() < 0.42) continue;
-    const snowy = R() < 0.42;
-    const key = snowy ? birchKeys[Math.floor(R() * 3)] : pineKeys[Math.floor(R() * 5)];
-    push(key, sectorOf(x, z), [x, z, ry, (7.2 * sc) * (0.9 + R() * 0.3), heightAt(x, z) - 0.3]);
-  }
-  for (const [x, z, sc, ry] of (this.larchList || [])) {
-    push(birchKeys[3 + Math.floor(R() * 4)], sectorOf(x, z), [x, z, ry, 7.6 * sc * (0.9 + R() * 0.3), heightAt(x, z) - 0.25]);
-  }
-  for (const { key, list } of buckets.values()) add(instanced(key, list, { castShadow: true }));
-  if (this.pines) this.pines.visible = false;
-  if (this.larches) this.larches.visible = false;
-
-  /* ---- rocks and pebbles ---- */
-  const rockKeys = ['rockM1', 'rockM2', 'rockM3', 'rockA', 'rockB'];
-  const rb = new Map();
-  for (const [x, z, ry, sc] of (this.rockSpots || [])) {
-    const key = R() < 0.25 ? 'rockSmall' + (R() < 0.5 ? '1' : '2') : rockKeys[Math.floor(R() * 3)];
-    const h = (key.indexOf('rockSmall') === 0 ? 0.35 : 0.55) * sc * (0.8 + R() * 0.8);
-    if (!rb.has(key)) rb.set(key, []);
-    rb.get(key).push([x, z, ry, h, heightAt(x, z) - 0.08]);
-  }
-  for (const [key, list] of rb) add(instanced(key, list, { castShadow: true }));
-  if (this.rocksMesh) this.rocksMesh.visible = false;
-
-  /* ---- ground cover ---- */
-  const cover = (keys, count, minR, maxR, hMin, hMax, spread) => {
-    const m = new Map();
-    for (let i = 0; i < count; i++) {
-      const a = R() * TAU, r = minR + Math.pow(R(), 0.75) * (maxR - minR);
-      const x = Math.cos(a) * r, z = Math.sin(a) * r;
-      if (Math.hypot(x, z - 78) < 24) continue;
-      const key = keys[Math.floor(R() * keys.length)];
-      if (!m.has(key)) m.set(key, []);
-      m.get(key).push([x + (R() - 0.5) * spread, z + (R() - 0.5) * spread, R() * TAU, hMin + R() * (hMax - hMin), heightAt(x, z) - 0.02]);
-    }
-    for (const [key, list] of m) add(instanced(key, list, { castShadow: false }));
-  };
-  cover(['grassS', 'grassT', 'grassA', 'grassB'], 420, 12, 74, 0.45, 0.95, 1.4);
-  cover(['clover', 'flowerGrp'], 220, 16, 70, 0.2, 0.42, 1.2);
-  cover(['fern', 'plantBig', 'bush', 'bushA', 'bushB'], 110, 22, 80, 0.6, 1.3, 2.0);
-  cover(['bushFl'], 40, 24, 70, 0.7, 1.2, 2.0);
-  cover(['mushroom'], 40, 26, 80, 0.2, 0.4, 1.5);
-  cover(['pebble1', 'pebble2'], 160, 14, 60, 0.18, 0.45, 1.6);
-
-  /* ---- village props ---- */
-  const put = (key, x, z, ry, h, yOff = 0) => add(prop(key, x, z, ry, h, heightAt(x, z) + yOff));
-
-  put('barrel', -18.9, -8.4, 0.2, 0.95);
-  put('barrel', -19.9, -8.1, 1.1, 0.9);
-  put('crate', -19.5, -9.9, 0.5, 0.7);
-  put('crate', -19.0, -10.7, 1.2, 0.55);
-  put('bag', -18.3, -7.2, 0.4, 0.4);
-  put('package1', -19.2, -11.2, 0.9, 0.55);
-  put('cart', 15.5, 6.5, -0.45, 2.0);
-
-  put('stall1', -9.5, 9.5, 0.35, 2.7);
-  put('stall2', 9.5, 9.5, -0.35, 2.5);
-  put('bench1', -7.5, 6.2, PI * 0.12, 0.62);
-  put('bench1', 7.5, 6.2, -PI * 0.12, 0.62);
-  put('barrel', 3.4, -3.6, 0.7, 0.85);
-  put('crate', 4.1, -3.1, 0.2, 0.62);
-
-  put('crate', 19.2, -7.4, 0.3, 0.66);
-  put('barrel', 18.6, -6.7, 1.4, 0.92);
-
-  put('well', 26.5, 17.5, 0.5, 2.9);
-  put('windmill', 47.5, 30, -0.5, 13.5);
-  put('silo', 43, 25.5, 0.3, 10.5);
-  put('coop', 30, 27.5, 0.2, 2.6);
-  put('bonfire', 23.5, 22.5, 0, 0.9);
-  put('cauldron', 22.6, 21.6, 0.6, 0.75);
-  put('hay', 27.5, 14.4, 0.3, 1.0);
-  put('hay', 28.8, 14.9, 1.1, 0.95);
-  put('hay', 27.9, 15.9, 2.0, 0.9);
-  const fences = [];
-  for (let i = 0; i < 6; i++) fences.push([22 + i * 2.6, 7.6, 0, 1.25, heightAt(22 + i * 2.6, 7.6) - 0.05]);
-  for (let i = 0; i < 4; i++) fences.push([37.4, 10 + i * 2.6, PI / 2, 1.25, heightAt(37.4, 10 + i * 2.6) - 0.05]);
-  add(instanced('fence2', fences, { castShadow: true }));
-  const vf = [];
-  for (let i = 0; i < 5; i++) vf.push([-16.5 + i * 1.7, 16.5, 0, 1.1, heightAt(-16.5 + i * 1.7, 16.5) - 0.05]);
-  add(instanced('fenceV', vf, { castShadow: true }));
-};
-
 
 /* ===== player.js ===== */
 // Alpine Life — the player: movement, jump, third/first person camera, footsteps.
@@ -2995,52 +2494,40 @@ class Player {
 
 
 function labelSprite(text, sub) {
-  const probe = mkCanvas(8, 8).getContext('2d');
-  let fs = 58;
-  probe.font = `700 ${fs}px Cairo, sans-serif`;
-  while (probe.measureText(text).width > 420 && fs > 22) { fs -= 2; probe.font = `700 ${fs}px Cairo, sans-serif`; }
-  const nameW = probe.measureText(text).width;
-  const nameH = fs * 1.16;
-  let ss = 30, subW = 0, subH = 0;
-  if (sub) {
-    probe.font = `400 ${ss}px Cairo, sans-serif`;
-    while (probe.measureText(sub).width > 400 && ss > 14) { ss -= 1; probe.font = `400 ${ss}px Cairo, sans-serif`; }
-    subW = probe.measureText(sub).width;
-    subH = ss * 1.3;
-  }
-  const padX = 30, padY = 15, gap = sub ? 4 : 0;
-  const W = Math.round(Math.max(nameW, subW) + padX * 2);
-  const H = Math.round(nameH + subH + gap + padY * 2);
-  const c = mkCanvas(W, H), x = c.getContext('2d');
-  const r = Math.min(H / 2 - 2, 26);
+  const W = 512, H = 208, c = mkCanvas(W, H), x = c.getContext('2d');
+  x.clearRect(0, 0, W, H);
+  const top = 14, bot = H - 14, r = 42;
   x.fillStyle = 'rgba(16,23,33,0.84)';
   x.beginPath();
-  x.moveTo(r, 1); x.arcTo(W - 1, 1, W - 1, H - 1, r); x.arcTo(W - 1, H - 1, 1, H - 1, r);
-  x.arcTo(1, H - 1, 1, 1, r); x.arcTo(1, 1, W - 1, 1, r); x.closePath(); x.fill();
-  x.strokeStyle = 'rgba(240,225,190,0.5)'; x.lineWidth = 3; x.stroke();
+  x.moveTo(r, top); x.arcTo(W - r, top, W - r, bot, r); x.arcTo(W - r, bot, r, bot, r);
+  x.arcTo(r, bot, r, top, r); x.arcTo(r, top, W - r, top, r); x.closePath(); x.fill();
+  x.strokeStyle = 'rgba(240,225,190,0.5)'; x.lineWidth = 4; x.stroke();
   x.textAlign = 'center'; x.textBaseline = 'middle'; x.direction = 'rtl';
+  const nameY = sub ? 76 : (top + bot) / 2;
+  let fs = 60;
   x.font = `700 ${fs}px Cairo, sans-serif`;
+  while (x.measureText(text).width > W * 0.84 && fs > 26) { fs -= 2; x.font = `700 ${fs}px Cairo, sans-serif`; }
   x.fillStyle = '#f7ecd2';
-  x.fillText(text, W / 2, padY + nameH / 2);
+  x.fillText(text, W / 2, nameY);
   if (sub) {
+    let ss = 30;
     x.font = `400 ${ss}px Cairo, sans-serif`;
+    while (x.measureText(sub).width > W * 0.8 && ss > 15) { ss -= 1; x.font = `400 ${ss}px Cairo, sans-serif`; }
     x.fillStyle = 'rgba(232,216,188,0.92)';
-    x.fillText(sub, W / 2, padY + nameH + gap + subH / 2);
+    x.fillText(sub, W / 2, 146);
   }
   const t = toTex(c);
   const m = new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, fog: false });
-  const sp = new THREE.Sprite(m);
-  // keep the letter height constant in the world, whatever the name length
-  const px = 0.30 / fs;
-  sp.scale.set(W * px, H * px, 1);
-  return sp;
+  const s = new THREE.Sprite(m);
+  s.scale.set(2.3, 0.93, 1);
+  return s;
 }
 
 const PERIOD = (h) => (h < 6 ? 'night' : h < 11 ? 'morning' : h < 16 ? 'day' : h < 20 ? 'evening' : 'night');
 
 const NPCS = [
   {
-    id: 'anna', name: 'آنا', role: 'صاحبة المخبز', female: true,
+    id: 'anna', name: 'آنا', role: 'صاحبة المخبز',
     palette: { coat: '#8f4a58', coatDark: '#6f3742', trouser: '#3a3340', boot: '#4a3222', hat: '#f0e4cc', hatDark: '#8f4a58', scarf: '#e8c477', mitten: '#e8c477', skin: '#f0c09a' },
     look: { prop: 'basket', height: 0.97, brow: '#7a4a30' },
     home: 'bakery',
@@ -3098,7 +2585,7 @@ const NPCS = [
     },
   },
   {
-    id: 'emma', name: 'إيما', role: 'صديقة القرية', female: true,
+    id: 'emma', name: 'إيما', role: 'صديقة القرية',
     palette: { coat: '#5a4a7a', coatDark: '#443860', trouser: '#33304a', boot: '#3f2d1e', hat: '#e8dcc4', hatDark: '#5a4a7a', scarf: '#7fb2c8', mitten: '#7fb2c8', skin: '#f0c8a4' },
     look: { hairStyle: 'scarf', height: 0.96, prop: 'none', brow: '#4a3222' },
     home: 'emma',
@@ -3118,7 +2605,7 @@ const NPCS = [
     },
   },
   {
-    id: 'sophie', name: 'صوفي', female: true, role: 'أمينة المكتبة',
+    id: 'sophie', name: 'صوفي', role: 'أمينة المكتبة',
     palette: { coat: '#4a5a6b', coatDark: '#37454f', trouser: '#33304a', boot: '#3f2d1e', hat: '#d8cbb4', hatDark: '#4a5a6b', scarf: '#8f4a58', mitten: '#8f4a58', skin: '#eccaa8' },
     look: { hairStyle: 'scarf', height: 0.95, prop: 'book', brow: '#4a3222' },
     home: 'sophie',
@@ -3156,7 +2643,7 @@ const NPCS = [
     },
   },
   {
-    id: 'clara', name: 'كلارا', female: true, role: 'صاحبة الدكان', indoorOnly: true,
+    id: 'clara', name: 'كلارا', role: 'صاحبة الدكان', indoorOnly: true,
     palette: { coat: '#6a4a6a', coatDark: '#4d3550', trouser: '#33304a', boot: '#3f2d1e', hat: '#e8dcc4', hatDark: '#6a4a6a', scarf: '#a8c2d2', mitten: '#a8c2d2', skin: '#f0c8a4' },
     look: { height: 0.98, prop: 'keys', brow: '#3a2a20' },
     home: 'shop',
@@ -3211,7 +2698,7 @@ class NPCManager {
     const R = mulberry(31);
     for (const def of NPCS) {
       if (def.indoorOnly) continue;   // Clara lives at her counter inside the shop
-      const char = createCharacter(Object.assign({ female: !!def.female }, def.palette, def.look || {}));
+      const char = createCharacter(Object.assign({}, def.palette, def.look || {}));
       const hh = (def.look && def.look.height) || 1;
       if (hh !== 1) char.group.scale.setScalar(hh);
       scene.add(char.group);
@@ -5201,7 +4688,6 @@ class UI {
 
 
 
-
 const SAVE_KEY = 'alpine_life_save_v2';
 const OLD_KEYS = ['alpine_life_save_v1'];
 const DAY_MINUTES = 15;
@@ -5905,7 +5391,7 @@ function startGame(continueSave) {
     world.setClock(7.4, 1);
     player.setMode('third');
     player.teleport(-6, 13, PI / 2);
-    setTimeout(() => ui.toast('أهلاً بيك في فالدهايم. البيت القديم قدامك — امشي ناحيته، وأول ما يبان زرار «ادخل البيت» دوس عليه.', 4200), 600);
+    setTimeout(() => ui.toast('أهلاً بيك في فالدهايم. البيت القديم قدامك — امشي ناحيته ولمّا يظهر زرار «ادخل البيت» دوس عليه.', 4200), 600);
   }
   world.setBridgeRepaired(story.done('q_bridge'));
   ui.setQualityUI(state.quality);
@@ -6015,8 +5501,8 @@ requestAnimationFrame(frame);
 setTimeout(() => ui.hideLoading(), 260);
 
 window.__alpine = {
-  build: 'alpine-2026-12-17T2245',
-  world, player, npcs, scene, renderer, state, ui, story, interior, fishing, farm, mapView, activeTarget, placeNameAt, assets,
+  build: 'alpine-2026-12-17T2010',
+  world, player, npcs, scene, renderer, state, ui, story, interior, fishing, farm, mapView, activeTarget, placeNameAt,
   castRod, strikeRod, journal: () => journalHTML(),
   setHour: (h) => world.setClock(h),
   start: () => startGame(!!savedGame),

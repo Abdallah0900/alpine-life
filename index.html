@@ -3074,6 +3074,100 @@ class Farm {
 }
 
 
+/* ===== fishing.js ===== */
+// Alpine Life — fishing on the lake: cast, wait, and strike while the bite is in the green.
+
+const FISH = {
+  trout: { name: 'تروتة', from: 5, to: 11, price: 14, zone: 0.26, speed: 0.85, color: '#a8c2d2' },
+  carp: { name: 'كارب', from: 11, to: 17, price: 11, zone: 0.3, speed: 0.7, color: '#b99a5e' },
+  char: { name: 'شار', from: 17, to: 21, price: 20, zone: 0.22, speed: 1.05, color: '#d08a6a' },
+  burbot: { name: 'بوربوت', from: 21, to: 5, price: 18, zone: 0.24, speed: 0.95, color: '#7f8a6a' },
+  golden: { name: 'تروتة دهبية', from: 0, to: 24, price: 60, zone: 0.16, speed: 1.3, color: '#e8c264', rare: 0.05 },
+};
+
+const FISH_IDS = Object.keys(FISH);
+
+function inWindow(f, hours) {
+  if (f.from < f.to) return hours >= f.from && hours < f.to;
+  return hours >= f.from || hours < f.to;   // wraps midnight
+}
+
+function fishForHour(hours, rand = Math.random) {
+  const pool = FISH_IDS.filter((id) => FISH[id].rare ? false : inWindow(FISH[id], hours));
+  const id = pool[Math.floor(rand() * pool.length)] || 'carp';
+  if (rand() < 0.05) return 'golden';
+  return id;
+}
+
+// The little game: a marker slides along a bar; the bite is a green window that moves
+// each time you land a strike. Three clean strikes land the fish, three misses lose it.
+class Fishing {
+  constructor() {
+    this.reset();
+  }
+
+  reset() {
+    this.active = false;
+    this.state = 'idle';     // idle | ready | strike | won | lost
+    this.fish = null;
+    this.marker = 0;
+    this.dir = 1;
+    this.zone = 0.5;
+    this.zoneW = 0.26;
+    this.speed = 0.85;
+    this.hits = 0;
+    this.misses = 0;
+    this.t = 0;
+    this.rand = mulberry(1);
+  }
+
+  // hours = the in-game clock; returns the fish id
+  start(hours, seed = Date.now()) {
+    this.reset();
+    this.rand = mulberry(seed % 100000);
+    this.fish = fishForHour(hours, this.rand);
+    const f = FISH[this.fish];
+    this.zoneW = f.zone;
+    this.speed = f.speed;
+    this.zone = 0.3 + this.rand() * 0.4;
+    this.marker = 0;
+    this.dir = 1;
+    this.active = true;
+    this.state = 'strike';
+    return this.fish;
+  }
+
+  update(dt) {
+    if (!this.active || this.state !== 'strike') return;
+    this.t += dt;
+    this.marker += this.dir * this.speed * dt;
+    if (this.marker > 1) { this.marker = 1; this.dir = -1; }
+    if (this.marker < 0) { this.marker = 0; this.dir = 1; }
+  }
+
+  // a tap on «اسحب»
+  strike() {
+    if (!this.active || this.state !== 'strike') return null;
+    const lo = this.zone - this.zoneW / 2, hi = this.zone + this.zoneW / 2;
+    const hit = this.marker >= lo && this.marker <= hi;
+    if (hit) {
+      this.hits++;
+      if (this.hits >= 3) { this.state = 'won'; this.active = false; return { hit: true, done: 'won', fish: this.fish }; }
+      // move the window somewhere new and speed the marker up a touch
+      this.zone = clamp(0.15 + this.rand() * 0.7, 0.15, 0.85);
+      this.speed *= 1.16;
+      return { hit: true, done: null, fish: this.fish };
+    }
+    this.misses++;
+    if (this.misses >= 3) { this.state = 'lost'; this.active = false; return { hit: false, done: 'lost', fish: this.fish }; }
+    return { hit: false, done: null, fish: this.fish };
+  }
+
+  get progress() { return this.hits; }
+  get attempts() { return this.misses; }
+}
+
+
 /* ===== story.js ===== */
 // Alpine Life — Chapter 1: quests, flags, and the villagers' conversations.
 
@@ -3299,6 +3393,7 @@ class Story {
     this.items = { plank: 0, bread: 0, coins: 30, seed_carrot: 2, seed_potato: 1, seed_cabbage: 0, carrot: 0, potato: 0, cabbage: 0, fish: 0 };
     this.chapter = 1;
     this.chapterDone = false;
+    this.caught = {};
     this.log = [];
   }
 
@@ -3371,7 +3466,7 @@ class Story {
   doneQuests() { return Object.keys(this.quests).filter((id) => this.quests[id].status === 'done'); }
 
   serialize() {
-    return { quests: this.quests, flags: this.flags, items: this.items, chapter: this.chapter, chapterDone: this.chapterDone };
+    return { quests: this.quests, flags: this.flags, items: this.items, chapter: this.chapter, chapterDone: this.chapterDone, caught: this.caught };
   }
   load(d) {
     if (!d) return;
@@ -3380,6 +3475,7 @@ class Story {
     this.items = Object.assign({ plank: 0, bread: 0, coins: 30, seed_carrot: 0, seed_potato: 0, seed_cabbage: 0, carrot: 0, potato: 0, cabbage: 0, fish: 0 }, d.items || {});
     this.chapter = d.chapter || 1;
     this.chapterDone = !!d.chapterDone;
+    this.caught = d.caught || {};
   }
 }
 
@@ -3905,10 +4001,12 @@ class UI {
 
 
 
+
 const SAVE_KEY = 'alpine_life_save_v2';
 const OLD_KEYS = ['alpine_life_save_v1'];
 const DAY_MINUTES = 15;
 const HOURS_PER_SEC = 24 / (DAY_MINUTES * 60);
+const OFFLINE_CAP_HOURS = 168;   // four in-game days: a long absence still moves the farm, without wrecking it
 
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -3932,6 +4030,7 @@ const rooms = {
 };
 const ROOMS = { house: interior, mayor: rooms.mayor, bakery: rooms.bakery, church: rooms.church, shop: rooms.shop };
 const farm = new Farm(scene);
+const fishing = new Fishing();
 // the pier is a walkable surface a little above the water
 player.floorFn = (x, z) => {
   const p = world.pier;
@@ -3979,7 +4078,18 @@ function afterQuestChange(before) {
 function journalHTML() {
   const active = story.activeQuests();
   const done = story.doneQuests();
-  let h = '';
+  const it = story.items;
+  let h = '<div class="jinv">';
+  h += `<div class="jrow"><span>العملات</span><b>${it.coins || 0}</b></div>`;
+  const produce = CROP_IDS.filter((c) => (it[c] || 0) > 0).map((c) => `${CROPS[c].name} ${it[c]}`).join(' · ');
+  const seeds = CROP_IDS.filter((c) => (it['seed_' + c] || 0) > 0).map((c) => `${CROPS[c].name} ${it['seed_' + c]}`).join(' · ');
+  if (produce) h += `<div class="jrow"><span>المحصول</span><b>${produce}</b></div>`;
+  if (seeds) h += `<div class="jrow"><span>بذور</span><b>${seeds}</b></div>`;
+  if (it.fish) h += `<div class="jrow"><span>سمك</span><b>${it.fish}</b></div>`;
+  const caught = story.caught || {};
+  const log = FISH_IDS.filter((f) => (caught[f] || 0) > 0).map((f) => `${FISH[f].name} ×${caught[f]}`).join(' · ');
+  if (log) h += `<div class="jrow"><span>دفتر الصيد</span><b>${log}</b></div>`;
+  h += '</div>';
   if (active.length) {
     h += active.map((id) => `<div class="jitem"><div class="jt">${QUESTS[id].title}</div><div class="jo">${story.objective(id)}</div></div>`).join('');
   } else {
@@ -4165,6 +4275,9 @@ function currentAction() {
     return { label: `${CROPS[plot.crop].name} — فاضل ${farm.hoursLeft(plot)} ساعة`, run: () => ui.toast(`باقي ${farm.hoursLeft(plot)} ساعة نمو. اسقيه لما ينشف.`, 2400) };
   }
   if (farm.nearSack(player.pos)) return { label: 'خد بذور من الشكارة', run: takeSeeds };
+  if (world.fishingSpot && dist2D(player.pos, world.fishingSpot) < 3.4) {
+    return { label: 'ارمي الصنارة', run: castRod };
+  }
   const planks = story.items.plank || 0;
   if (story.has('q_bridge') && story.step('q_bridge') === 0 && planks < 3 && dist2D(player.pos, woodpile) < 2.6) {
     return { label: `خد لوح خشب (${planks}/3)`, run: takePlank };
@@ -4209,6 +4322,126 @@ function harvestPlot(plot) {
   story.notify('harvest', crop);
   afterQuestChange(before);
   ui.toast(`حصّدت ${CROPS[crop].name}. تبيعه في دكان كلارا بـ ${CROPS[crop].price}.`, 3000);
+  saveGame();
+}
+
+function castRod() {
+  const id = fishing.start(world.hours, Date.now());
+  Audio.splash(0.7);
+  ui.openFishing(`البحيرة — ${FISH[id].name} بيلعب في المية`, 'لما العلامة تدخل المنطقة الخضرا، دوس «اسحب». تلات ضربات تطلّع السمكة.');
+  ui.updateFishing(fishing);
+}
+
+function strikeRod() {
+  const res = fishing.strike();
+  if (!res) return;
+  ui.updateFishing(fishing);
+  if (res.hit) { Audio.reel(); } else { Audio.splash(0.35); }
+  if (res.done === 'won') {
+    const f = res.fish;
+    story.items.fish = (story.items.fish || 0) + 1;
+    story.caught = story.caught || {};
+    story.caught[f] = (story.caught[f] || 0) + 1;
+    Audio.chime();
+    ui.closeFishing();
+    const before = snapshotQuests();
+    story.notify('fish', f);
+    afterQuestChange(before);
+    ui.toast(`طلّعت ${FISH[f].name}! بتبيعها في الدكان بـ ${FISH[f].price}.`, 3200);
+    saveGame();
+  } else if (res.done === 'lost') {
+    ui.closeFishing();
+    ui.toast('السمكة هربت. جرب تاني.', 2400);
+  }
+}
+
+const LETTER_TEXT = `رسالة الجد
+«يا ولدي، لو قريت الرسالة دي يبقى رجعت للبيت.
+الوادي مش زي ما سِبته. الجسر الشرقي اتكسر، والناس بقت تعدّي من تحت.
+أنا سِبت لك المفتاح في الصندوق، والخزانة فيها المفكرة — اقراها قبل ما تقابل حد.
+وابدأ بمارتن العمدة. قوله إني بعتّك.»
+وتحت الرسالة، مكتوب بخط صغير: «المفتاح في جيبك دلوقتي.»`;
+
+const NOTE_TEXT = `مفكرة الجد
+«القرية عايشة على الزرع والصيد. الأرض ورا البيت لسه طيّبة — ازرع واسقي.
+كلارا في الدكان بتشتري اللي تحصده، وكل سمكة في البحيرة ليها وقتها.
+ولو حد سألك عن الشلال، قوله: المية بتحكي لكل واحد حاجة.»
+وفي آخر صفحة رسمة صغيرة للبحيرة، وتحتها: «الصنارة في الشخشيخة.»`;
+
+function doInteriorAction(id) {
+  if (id === 'exit') { exitRoom(); return; }
+  if (id === 'box') {
+    const first = !state.boxOpened;
+    state.boxOpened = true;
+    interior.setBoxOpened(true);
+    if (first) {
+      Audio.chime();
+      const b = snapshotQuests();
+      story.flags.key = true;
+      story.notify('open', 'box');
+      afterQuestChange(b);
+    }
+    ui.openReader('رسالة الجد', LETTER_TEXT);
+    saveGame();
+    return;
+  }
+  if (id === 'cupboard') {
+    if (!story.flags.key && !state.cupboardOpened) {
+      ui.toast('الخزانة مقفولة. المفتاح جوه صندوق الجد.', 2600);
+      return;
+    }
+    state.cupboardOpened = true;
+    interior.setCupboardOpened(true);
+    ui.openReader('مفكرة الجد', NOTE_TEXT);
+    saveGame();
+    return;
+  }
+  if (id === 'ledger') {
+    ui.openReader('سجل القرية', LEDGER_TEXT);
+    const b = snapshotQuests();
+    story.notify('read', 'ledger');
+    afterQuestChange(b);
+    return;
+  }
+  if (id === 'altar') { ui.openReader('لوحة المذبح', ALTAR_TEXT); return; }
+  if (id === 'bread') {
+    if (state.breadDay === state.day) { ui.toast('آنا بتخبز رغيف كل يوم. تعالى بكرة.', 2600); return; }
+    state.breadDay = state.day;
+    story.items.bread = (story.items.bread || 0) + 1;
+    Audio.chime();
+    ui.toast('خدت رغيف سخن من آنا.', 2600);
+    saveGame();
+    return;
+  }
+  const m = /^buy_(\w+)$/.exec(id);
+  if (m && CROPS[m[1]]) {
+    const c = m[1];
+    const cost = CROPS[c].seed;
+    const coins = story.items.coins || 0;
+    if (coins < cost) { ui.toast(`محتاج ${cost} عملة ومعاك ${coins}.`, 2800); return; }
+    story.items.coins = coins - cost;
+    story.items['seed_' + c] = (story.items['seed_' + c] || 0) + 1;
+    Audio.footstep(false);
+    ui.toast(`اشتريت بذرة ${CROPS[c].name} — فاضل ${story.items.coins} عملة.`, 2600);
+    saveGame();
+    return;
+  }
+  if (id === 'sell') { sellAll(); return; }
+}
+
+function sellAll() {
+  let total = 0;
+  const parts = [];
+  for (const c of CROP_IDS) {
+    const n = story.items[c] || 0;
+    if (n > 0) { total += n * CROPS[c].price; parts.push(`${CROPS[c].name} ×${n}`); story.items[c] = 0; }
+  }
+  const f = story.items.fish || 0;
+  if (f > 0) { total += f * 15; parts.push(`سمك ×${f}`); story.items.fish = 0; }
+  if (!total) { ui.toast('مفيش حاجة تتبيع. احصد أو اصطاد الأول.', 2600); return; }
+  story.items.coins = (story.items.coins || 0) + total;
+  Audio.chime();
+  ui.toast(`بعت ${parts.join(' · ')} بـ ${total} عملة. معاك ${story.items.coins}.`, 3400);
   saveGame();
 }
 
@@ -4264,6 +4497,11 @@ const ui = new UI({
   },
   onTalk: () => doAction(),
 });
+
+const fishBtn = document.getElementById('fishBtn');
+if (fishBtn) fishBtn.addEventListener('click', () => strikeRod());
+const fishQuit = document.getElementById('fishQuit');
+if (fishQuit) fishQuit.addEventListener('click', () => { fishing.reset(); ui.closeFishing(); });
 
 // after the notebook is closed, the chapter card comes up once
 function chapterCard() {
@@ -4332,6 +4570,8 @@ function saveGame() {
     btnSide: state.btnSide,
     indoor: state.indoor,
     room: state.room,
+    doorBack: state.doorBack || null,
+    breadDay: state.breadDay || 0,
     farm: farm.serialize(),
     seedDay: state.seedDay || 0,
     boxOpened: state.boxOpened,
@@ -4375,25 +4615,44 @@ function startGame(continueSave) {
     state.boxOpened = !!savedGame.boxOpened;
     state.cupboardOpened = !!savedGame.cupboardOpened;
     state.chapterShown = !!savedGame.chapterShown;
+    state.breadDay = savedGame.breadDay || 0;
     story.load(savedGame.story);
     world.setClock(savedGame.hours ?? 7.4, state.day);
     player.setMode(savedGame.camMode || 'third');
     if (savedGame.farm) farm.load(savedGame.farm);
     state.seedDay = savedGame.seedDay || 0;
+    // time kept running while the game was closed: crops grow, water dries, the day moves on.
+    const awaySec = Math.max(0, (Date.now() - (savedGame.ts || Date.now())) / 1000);
+    const awayHours = Math.min(awaySec * HOURS_PER_SEC, OFFLINE_CAP_HOURS);
+    if (awayHours > 0.02) {
+      farm.update(awayHours);
+      let h = world.hours + awayHours;
+      while (h >= 24) { h -= 24; state.day++; }
+      world.setClock(h, state.day);
+      const showH = Math.floor(awayHours);
+      if (showH >= 1) {
+        const mins = Math.round((awayHours - showH) * 60);
+        setTimeout(() => ui.toast(`عدّت ${showH} ساعة${mins ? ' و' + mins + ' دقيقة' : ''} وإنت بعيد — الزرع كبر والساعة مشيت.`, 4000), 1400);
+      }
+    }
     if (savedGame.indoor) {
+      const rid = roomFor(savedGame.room) === interior || !savedGame.room ? 'house' : savedGame.room;
+      const room = roomFor(rid);
       state.indoor = true;
-      interior.show(true);
+      state.room = rid;
+      state.doorBack = savedGame.doorBack || null;
+      room.show(true);
       world.setIndoor(true);
       interior.setBoxOpened(state.boxOpened);
       interior.setCupboardOpened(state.cupboardOpened);
-      player.floorY = interior.offset.y;
-      player.bounds = (p) => interior.clampPos(p);
-      player.camBounds = (v) => interior.clampCam(v);
-      player.camDistFn = (p, dx, dz, want) => interior.camDistance(p, dx, dz, want);
+      player.floorY = room.offset.y;
+      player.bounds = (p) => room.clampPos(p);
+      player.camBounds = (v) => room.clampCam(v);
+      player.camDistFn = (p, dx, dz, want) => room.camDistance(p, dx, dz, want);
       player.camDist = 4.2;
       player.camPitch = 0.20;
       player.noWorldCollide = true;
-      player.teleport(savedGame.x ?? interior.entry.x, savedGame.z ?? interior.entry.z, savedGame.facing ?? 0);
+      player.teleport(savedGame.x ?? room.entry.x, savedGame.z ?? room.entry.z, savedGame.facing ?? room.entryYaw);
     } else {
       player.teleport(savedGame.x ?? -6, savedGame.z ?? 13, savedGame.facing ?? 0.5);
     }
@@ -4454,7 +4713,8 @@ function frame(now) {
 
   const freeCam = window.__alpineFreeCam;
   const input = ui.readInput();
-  const busy = ui.dialogueOpen || ui.menuOpen || ui.readerOpen || ui.journalOpen;
+  const busy = ui.dialogueOpen || ui.menuOpen || ui.readerOpen || ui.journalOpen || ui.fishingOpen;
+  if (fishing.active) { fishing.update(dt); ui.updateFishing(fishing); }
   if (freeCam) {
     player.camera.position.fromArray(freeCam.pos);
     player.camera.lookAt(freeCam.look[0], freeCam.look[1], freeCam.look[2]);
@@ -4473,6 +4733,10 @@ function frame(now) {
   if (clockAcc > 0.25) { clockAcc = 0; ui.setClock(world.hours, state.day); }
 
   world.update(dt, { camera: player.camera, playerPos: player.pos });
+  if (world.fallsSpot) {
+    const df = Math.hypot(player.pos.x - world.fallsSpot.x, player.pos.z - world.fallsSpot.z);
+    Audio.setWaterfall(state.indoor ? 0 : clamp(1 - (df - 6) / 46, 0, 1));
+  }
   if (state.indoor) ui.setZone(ROOM_NAMES[state.room] || 'البيت القديم');
 
   // contextual action button
@@ -4505,8 +4769,9 @@ requestAnimationFrame(frame);
 setTimeout(() => ui.hideLoading(), 260);
 
 window.__alpine = {
-  build: 'alpine-2026-12-17T1445',
-  world, player, npcs, scene, renderer, state, ui, story, interior,
+  build: 'alpine-2026-12-17T1530',
+  world, player, npcs, scene, renderer, state, ui, story, interior, fishing, farm,
+  castRod, strikeRod, journal: () => journalHTML(),
   setHour: (h) => world.setClock(h),
   start: () => startGame(!!savedGame),
   fps: () => fpsShown,

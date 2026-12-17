@@ -615,10 +615,10 @@ function createCharacter(p = {}) {
 
   // torso / coat
   const torso = part((g) => {
-    g.b(pal.coat, 0, 0.30, 0, 0.56, 0.78, 0.40);
-    g.b(pal.coatDark, 0, -0.06, 0, 0.60, 0.16, 0.42);          // hem
+    g.b(pal.coat, 0, 0.30, 0, 0.52, 0.80, 0.38);
+    g.b(pal.coatDark, 0, -0.07, 0, 0.56, 0.18, 0.41);          // hem
     g.b(pal.coatDark, 0, 0.30, 0.205, 0.12, 0.7, 0.03);        // coat opening
-    g.b(pal.coatDark, 0, 0.64, 0, 0.46, 0.08, 0.34);            // shoulders
+    g.b(pal.coatDark, 0, 0.64, 0, 0.44, 0.09, 0.33);            // shoulders
     // belt
     g.b('#2a2620', 0, 0.02, 0, 0.64, 0.1, 0.44);
     g.b('#c9a24a', 0, 0.02, 0.23, 0.12, 0.1, 0.03);
@@ -627,12 +627,12 @@ function createCharacter(p = {}) {
       g.b(pal.pack, 0, 0.58, -0.3, 0.44, 0.1, 0.22);
     }
   });
-  torso.position.y = 0.94;
+  torso.position.y = 0.99;
   body.add(torso);
 
   // head group
   const head = new THREE.Group();
-  head.position.y = 1.62;
+  head.position.y = 1.66;
   body.add(head);
   const headMesh = part((g) => {
     g.s(pal.skin, 0, 0.14, 0, 0.34, 0.38, 0.34);
@@ -655,9 +655,9 @@ function createCharacter(p = {}) {
   // arms, pivoted at the shoulder
   const mkArm = (side) => {
     const pivot = new THREE.Group();
-    pivot.position.set(side * 0.32, 1.52, 0);
+    pivot.position.set(side * 0.325, 1.56, 0);
     const mesh = part((g) => {
-      g.b(pal.coat, 0, -0.24, 0, 0.145, 0.52, 0.17);
+      g.b(pal.coatDark, 0, -0.24, 0, 0.15, 0.52, 0.18);
       g.b(pal.coatDark, 0, -0.5, 0, 0.155, 0.1, 0.18);
       g.s(pal.mitten, 0, -0.6, 0.01, 0.16, 0.16, 0.16);
     });
@@ -670,9 +670,9 @@ function createCharacter(p = {}) {
   // legs, pivoted at the hip
   const mkLeg = (side) => {
     const pivot = new THREE.Group();
-    pivot.position.set(side * 0.16, 0.94, 0);
+    pivot.position.set(side * 0.145, 0.99, 0);
     const mesh = part((g) => {
-      g.b(pal.trouser, 0, -0.24, 0, 0.225, 0.5, 0.235);
+      g.b(pal.trouser, 0, -0.24, 0, 0.205, 0.5, 0.22);
       g.b(pal.trouser, 0, -0.47, 0, 0.2, 0.1, 0.21);
       g.b(pal.boot, 0, -0.56, 0.03, 0.22, 0.18, 0.3);
       g.b('#2a2620', 0, -0.63, 0.04, 0.23, 0.05, 0.32);
@@ -992,7 +992,7 @@ function chalet(g, glow, o) {
   const half = (w + 0.6) / 2, len = Math.hypot(half, rise + 0.45), ang = Math.atan2(rise + 0.45, half);
   g.b('#f4f9ff', -half / 2, topY + 0.02 + (rise + 0.45) / 2 + 0.2, 0, len, 0.12, d + 0.4, 0, -ang);
   g.b('#f4f9ff', half / 2, topY + 0.02 + (rise + 0.45) / 2 + 0.2, 0, len, 0.12, d + 0.4, 0, ang);
-  g.b('#eef5ff', 0, topY + rise + 0.5, 0, 0.5, 0.16, d + 0.4);
+  g.b('#f4f9ff', 0, topY + rise + 0.34, 0, 1.3, 0.22, d + 0.45);
   // warm soffit boards under the eaves so the roof never reads as a black wing
   g.b('#8a6647', -half / 2, topY - 0.12, 0, len, 0.1, d + 0.3, 0, -ang);
   g.b('#8a6647', half / 2, topY - 0.12, 0, len, 0.1, d + 0.3, 0, ang);
@@ -1635,7 +1635,7 @@ class Player {
     this.speed = 0;
     this.mode = 'third';
     this.camYaw = opts.facing ?? 0.6;
-    this.camPitch = -0.16;
+    this.camPitch = 0.24;
     this.camDist = 5.6;
     this.autoAlignT = 0;
     this.stepDist = 0;
@@ -1714,7 +1714,7 @@ class Player {
     // look input
     if (input.look) {
       this.camYaw -= input.look.x;
-      this.camPitch = clamp(this.camPitch - input.look.y, -1.15, 0.62);
+      this.camPitch = clamp(this.camPitch + input.look.y, -0.12, 0.95);
       if (Math.abs(input.look.x) + Math.abs(input.look.y) > 0.0005) this.autoAlignT = 0;
     }
     // gentle auto-align behind the player while walking forward
@@ -1733,16 +1733,15 @@ class Player {
   updateCamera(dt) {
     const headY = 1.62;
     if (this.mode === 'first') {
-      const cy = Math.cos(this.camPitch);
       this.camera.position.set(this.pos.x, this.pos.y + headY, this.pos.z);
-      this.camera.rotation.set(this.camPitch, this.camYaw + PI, 0, 'YXZ');
+      this.camera.rotation.set(-this.camPitch * 0.55, this.camYaw + PI, 0, 'YXZ');
       // slight bob while walking
       const bob = Math.sin(this.char.phase || 0) * 0.02 * clamp(this.speed / RUN, 0, 1);
       this.camera.position.y += bob;
       this.camPos.copy(this.camera.position);
       return;
     }
-    const target = this._v.set(this.pos.x, this.pos.y + 1.45, this.pos.z);
+    const target = this._v.set(this.pos.x, this.pos.y + 1.5, this.pos.z);
     const cp = Math.cos(this.camPitch), sp = Math.sin(this.camPitch);
     const dir = new THREE.Vector3(Math.sin(this.camYaw) * cp, sp, Math.cos(this.camYaw) * cp);
     let dist = this.camDist;
@@ -1753,7 +1752,7 @@ class Player {
       if (this.blocked(px, pz, py)) { dist = Math.max(1.4, t - 0.5); break; }
     }
     this._desired.copy(target).addScaledVector(dir, dist);
-    this._desired.y = Math.max(this._desired.y, heightAt(this._desired.x, this._desired.z) + 0.55);
+    this._desired.y = Math.max(this._desired.y, heightAt(this._desired.x, this._desired.z) + 0.9);
     const k = clamp(dt * 9, 0, 1);
     this.camPos.lerp(this._desired, k);
     if (this.camPos.lengthSq() === 0) this.camPos.copy(this._desired);

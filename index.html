@@ -384,7 +384,7 @@ body.side-left #btnTalk { right: auto; left: calc(58px * var(--btn)); }
   </div>
   <div id="zoneLabel">ساحة القرية</div>
   <button id="btnJournal" aria-label="المفكرة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v14.5H6.5A2.5 2.5 0 0 0 4 20V5.5z"/><path d="M4 20a2.5 2.5 0 0 1 2.5-2.5H19V21H6.5A2.5 2.5 0 0 1 4 20z"/><path d="M8 7.5h7"/><path d="M8 11h4.5"/></svg></button>
-  <button id="btnMap" aria-label="الخريطة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4.5 3.5 6.6v13L9 17.4l6 2.1 5.5-2.1v-13L15 6.6 9 4.5z"/><path d="M9 4.5v12.9"/><path d="M15 6.6v12.9"/></svg></button>
+  <button id="btnMap" aria-label="الخريطة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4.5 3.5 6.6v13L9 17.4l6 2.1 5.5-2.1v-13L15 6.6 9 4.5z" fill="none"/><path d="M9 4.5v12.9" fill="none"/><path d="M15 6.6v12.9" fill="none"/></svg></button>
   <button id="btnMenu" aria-label="القائمة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/></svg></button>
 </div>
 
@@ -5426,7 +5426,7 @@ requestAnimationFrame(frame);
 setTimeout(() => ui.hideLoading(), 260);
 
 window.__alpine = {
-  build: 'alpine-2026-12-17T1820',
+  build: 'alpine-2026-12-17T1830',
   world, player, npcs, scene, renderer, state, ui, story, interior, fishing, farm, mapView, activeTarget, placeNameAt,
   castRod, strikeRod, journal: () => journalHTML(),
   setHour: (h) => world.setClock(h),

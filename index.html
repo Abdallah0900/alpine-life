@@ -76,51 +76,86 @@ html, body {
 }
 
 /* ---------- touch controls ---------- */
+/* --btn scales every on-screen control; --pad keeps them off the notch and gesture bar */
+:root { --btn: 1; --stick: 1; }
 #touch { position: fixed; inset: 0; pointer-events: none; }
-#stick {
-  position: absolute; z-index: 3; left: calc(18px + env(safe-area-inset-left)); bottom: calc(24px + env(safe-area-inset-bottom));
-  width: 122px; height: 122px; border-radius: 50%;
-  background: radial-gradient(circle at 50% 50%, rgba(255,255,255,0.07), rgba(255,255,255,0.02));
-  border: 1.5px solid rgba(246,236,216,0.22);
-  pointer-events: auto; touch-action: none;
-  transition: opacity 0.2s;
-}
-#stickKnob {
-  position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px;
-  border-radius: 50%; background: radial-gradient(circle at 40% 35%, rgba(255,255,255,0.5), rgba(246,236,216,0.22));
-  border: 1px solid rgba(255,255,255,0.35); box-shadow: 0 4px 14px rgba(0,0,0,0.35);
-}
 #lookZone { position: absolute; z-index: 1; inset: 0; pointer-events: auto; touch-action: none; }
 #lookZone.off { pointer-events: none; }
+
+#stick {
+  position: absolute; z-index: 3;
+  left: calc(14px + env(safe-area-inset-left));
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  width: calc(132px * var(--stick)); height: calc(132px * var(--stick));
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 50%, rgba(255,255,255,0.10), rgba(255,255,255,0.03));
+  border: 1.5px solid rgba(246,236,216,0.26);
+  box-shadow: inset 0 0 24px rgba(255,255,255,0.05);
+  pointer-events: auto; touch-action: none;
+}
+#stickKnob {
+  position: absolute; left: 50%; top: 50%;
+  width: 56px; height: 56px; margin: -28px 0 0 -28px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, rgba(255,255,255,0.62), rgba(246,236,216,0.24));
+  border: 1px solid rgba(255,255,255,0.4);
+  box-shadow: 0 4px 14px rgba(0,0,0,0.38);
+}
+
+#actions {
+  position: absolute; z-index: 3;
+  right: calc(14px + env(safe-area-inset-right));
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  width: calc(170px * var(--btn)); height: calc(170px * var(--btn));
+  pointer-events: none;
+}
 .tbtn {
-  position: absolute; z-index: 4; pointer-events: auto;
-  border-radius: 50%; border: 1.5px solid rgba(246,236,216,0.24);
+  position: absolute; pointer-events: auto;
+  border-radius: 50%; border: 1.5px solid rgba(246,236,216,0.26);
   background: var(--panel); color: var(--ink);
-  font-family: inherit; font-size: 15px; font-weight: 700;
+  font-family: inherit; font-weight: 700;
   backdrop-filter: blur(10px); box-shadow: var(--shadow);
-  transition: transform 0.08s, background 0.15s;
+  transition: transform 0.07s, background 0.15s, border-color 0.15s;
+  touch-action: none; user-select: none;
 }
-.tbtn:active, .tbtn.down { transform: scale(0.94); background: rgba(232,196,119,0.28); }
+.tbtn:active, .tbtn.down { transform: scale(0.93); background: rgba(232,196,119,0.32); border-color: rgba(232,196,119,0.7); }
+#btnJump {
+  right: 0; bottom: 0;
+  width: calc(88px * var(--btn)); height: calc(88px * var(--btn));
+  font-size: calc(16px * var(--btn));
+  background: rgba(28, 44, 58, 0.82);
+}
 #btnRun {
-  right: calc(20px + env(safe-area-inset-right)); bottom: calc(30px + env(safe-area-inset-bottom));
-  width: 84px; height: 84px;
+  right: calc(92px * var(--btn)); bottom: calc(8px * var(--btn));
+  width: calc(62px * var(--btn)); height: calc(62px * var(--btn));
+  font-size: calc(14px * var(--btn));
 }
+#btnRun.on { background: rgba(232,196,119,0.9); color: #22190c; border-color: rgba(255,255,255,0.55); }
 #btnCam {
-  right: calc(114px + env(safe-area-inset-right)); bottom: calc(38px + env(safe-area-inset-bottom));
-  width: 52px; height: 52px; font-size: 19px;
+  right: 0; bottom: calc(98px * var(--btn));
+  width: calc(50px * var(--btn)); height: calc(50px * var(--btn));
+  font-size: calc(18px * var(--btn));
 }
 #btnTalk {
-  left: 50%; transform: translateX(-50%);
-  bottom: calc(34px + env(safe-area-inset-bottom));
-  width: auto; padding: 0 22px; height: 52px; border-radius: 26px;
-  background: rgba(232,196,119,0.9); color: #22190c; border-color: rgba(255,255,255,0.5);
-  font-size: 16px;
+  right: calc(58px * var(--btn)); bottom: calc(102px * var(--btn));
+  height: calc(46px * var(--btn)); padding: 0 calc(16px * var(--btn));
+  border-radius: 999px; width: auto; white-space: nowrap;
+  background: rgba(232,196,119,0.92); color: #22190c;
+  border-color: rgba(255,255,255,0.55);
+  font-size: calc(14px * var(--btn));
 }
-#btnTalk:active { transform: translateX(-50%) scale(0.96); }
+
+/* movement on the right, actions on the left */
+body.side-left #stick { left: auto; right: calc(14px + env(safe-area-inset-right)); }
+body.side-left #actions { right: auto; left: calc(14px + env(safe-area-inset-left)); }
+body.side-left #btnJump { right: auto; left: 0; }
+body.side-left #btnRun { right: auto; left: calc(92px * var(--btn)); }
+body.side-left #btnCam { right: auto; left: 0; }
+body.side-left #btnTalk { right: auto; left: calc(58px * var(--btn)); }
 
 #prompt {
   position: fixed; z-index: 5; left: 50%; transform: translateX(-50%);
-  bottom: calc(104px + env(safe-area-inset-bottom));
+  bottom: calc(150px + env(safe-area-inset-bottom));
   background: var(--panel); border: 1px solid var(--line); border-radius: 999px;
   padding: 6px 16px; font-size: 13px; color: var(--ink); backdrop-filter: blur(8px);
   max-width: 88vw; text-align: center;
@@ -221,18 +256,14 @@ html, body {
 
 /* small phones */
 @media (max-width: 380px) {
-  #stick { width: 108px; height: 108px; }
-  #stickKnob { width: 48px; height: 48px; margin: -24px 0 0 -24px; }
-  #btnRun { width: 74px; height: 74px; font-size: 14px; }
-  #btnCam { width: 46px; height: 46px; right: calc(98px + env(safe-area-inset-right)); }
+  :root { --btn: 0.94; --stick: 0.95; }
   .village { font-size: 38px; }
   #dlgText { font-size: 14px; }
   #timeLabel { font-size: 17px; }
 }
 /* short screens (landscape phone) */
 @media (max-height: 460px) {
-  #stick { width: 92px; height: 92px; bottom: 10px; }
-  #btnRun { width: 66px; height: 66px; bottom: 12px; }
+  :root { --btn: 0.82; --stick: 0.85; }
   #dlg { bottom: 6px; padding: 10px 14px 8px; }
   #dlgText { font-size: 13px; min-height: 2.4em; }
 }
@@ -254,11 +285,14 @@ html, body {
 </div>
 
 <div id="touch" class="hidden">
-  <div id="stick"><div id="stickKnob"></div></div>
   <div id="lookZone"></div>
-  <button id="btnRun" class="tbtn">جري</button>
-  <button id="btnCam" class="tbtn small">👁</button>
-  <button id="btnTalk" class="tbtn talk hidden">تحدّث</button>
+  <div id="stick" aria-label="عصا الحركة"><div id="stickKnob"></div></div>
+  <div id="actions">
+    <button id="btnTalk" class="tbtn talk hidden">تحدّث</button>
+    <button id="btnCam" class="tbtn cam" aria-label="تبديل المنظور">👁</button>
+    <button id="btnRun" class="tbtn run" aria-label="جري">جري</button>
+    <button id="btnJump" class="tbtn jump" aria-label="نطة">نطة</button>
+  </div>
 </div>
 
 <div id="prompt" class="hidden"></div>
@@ -272,6 +306,19 @@ html, body {
 <div id="menu" class="hidden">
   <div class="card">
     <h2>القائمة</h2>
+    <div class="row"><span>حجم الأزرار</span>
+      <div class="seg" id="sizeSeg">
+        <button data-size="s">صغير</button>
+        <button data-size="m">متوسط</button>
+        <button data-size="l">كبير</button>
+      </div>
+    </div>
+    <div class="row"><span>مكان الأزرار</span>
+      <div class="seg" id="sideSeg">
+        <button data-side="right">الحركة شمال</button>
+        <button data-side="left">الحركة يمين</button>
+      </div>
+    </div>
     <div class="row"><span>الجودة</span>
       <div class="seg" id="qualitySeg">
         <button data-q="auto">تلقائي</button>
@@ -280,8 +327,7 @@ html, body {
       </div>
     </div>
     <div class="row"><span>الصوت</span><button id="btnSound" class="toggle">مفتوح</button></div>
-    <div class="row"><span>الوقت</span><span id="menuTime">—</span></div>
-    <div class="row small"><span id="fpsLabel">—</span></div>
+    <div class="row small"><span id="menuTime">—</span><span id="fpsLabel">—</span></div>
     <div class="actions">
       <button id="btnResume" class="primary">رجوع للعبة</button>
       <button id="btnSave" class="ghost">حفظ الآن</button>
@@ -297,7 +343,7 @@ html, body {
     <p class="tag">قرية سويسرية صغيرة، وبيت قديم ورثته، وحكاية مستنية تكتشفها.</p>
     <button id="btnPlay" class="primary big">ابدأ</button>
     <button id="btnContinue" class="ghost hidden">أكمل من حيث توقفت</button>
-    <div class="hintStart">اسحب بإصبعك لتدوير الكاميرا · عصا التحكم للمشي · «جري» للسرعة</div>
+    <div class="hintStart">عصا التحكم على الشمال للمشي · اسحب بإصبعك لتدوير الكاميرا · على اليمين: نطة، جري، المنظور</div>
   </div>
 </div>
 
@@ -1609,13 +1655,19 @@ World.prototype.resolve = function (x, z, radius) {
 
 
 /* ===== player.js ===== */
-// Alpine Life — the player: movement, third/first person camera, footsteps.
+// Alpine Life — the player: movement, jump, third/first person camera, footsteps.
 
 
 
 
-const WALK = 2.7;
-const RUN = 5.6;
+// Tuned for a phone: quick to start, quick to stop, a tap is a step.
+const WALK = 4.0;
+const RUN = 7.4;
+const ACCEL = 18;        // how fast we reach the target speed
+const DECEL = 22;        // how fast we stop (higher = less slide)
+const TURN = 14;         // how fast the character turns to face travel
+const GRAVITY = 20;
+const JUMP_V = 6.2;
 
 class Player {
   constructor(scene, world, opts = {}) {
@@ -1631,22 +1683,26 @@ class Player {
     this.pos = new THREE.Vector3(opts.x ?? -6, 0, 13);
     this.pos.y = heightAt(this.pos.x, this.pos.z);
     this.vel = new THREE.Vector3();
-    this.facing = opts.facing ?? 0.6;
+    this.vy = 0;
+    this.onGround = true;
+    this.jumpHeld = false;
+    this.landT = 0;
+    this.facing = opts.facing ?? 0.5;
     this.speed = 0;
     this.mode = 'third';
-    this.camYaw = opts.facing ?? 0.6;
+    this.camYaw = opts.facing ?? 0.5;
     this.camPitch = 0.24;
-    this.camDist = 5.6;
-    this.autoAlignT = 0;
+    this.camDist = 5.4;
     this.stepDist = 0;
     this.onFootstep = null;
     this.onZone = null;
     this.zone = '';
-    this.camera = new THREE.PerspectiveCamera(58, 1, 0.1, 600);
+    this.camera = new THREE.PerspectiveCamera(66, 1, 0.1, 600);
     this.camPos = new THREE.Vector3();
     this.camTarget = new THREE.Vector3();
     this._v = new THREE.Vector3();
     this._desired = new THREE.Vector3();
+    this._dir = new THREE.Vector3();
   }
 
   setMode(mode) {
@@ -1656,74 +1712,80 @@ class Player {
   }
   toggleMode() { return this.setMode(this.mode === 'third' ? 'first' : 'third'); }
 
-  // input: {move:{x,y}, look:{x,y}, run:bool, dt}
+  // input: {move:{x,y}, look:{x,y}, run:bool, jump:bool}
   update(dt, input) {
     const move = input.move || { x: 0, y: 0 };
     const mag = Math.min(1, Math.hypot(move.x, move.y));
-    const run = !!input.run && mag > 0.1;
-    const targetSpeed = mag > 0.02 ? (run ? RUN : WALK) * clamp(mag, 0, 1) : 0;
+    // pushing the stick to the edge also runs, so the run button is optional
+    const run = (!!input.run || mag > 0.92) && mag > 0.1;
+    const targetSpeed = mag > 0.04 ? (run ? RUN : WALK) * clamp(mag, 0, 1) : 0;
 
-    // movement is relative to where the camera looks
-    const fx = Math.sin(this.camYaw), fz = Math.cos(this.camYaw);
+    // The camera sits behind the player along +camYaw, so "forward" on screen
+    // is the opposite of that direction.
+    const fx = -Math.sin(this.camYaw), fz = -Math.cos(this.camYaw);
     const rx = Math.cos(this.camYaw), rz = -Math.sin(this.camYaw);
     const dirX = fx * move.y + rx * move.x;
     const dirZ = fz * move.y + rz * move.x;
     const dl = Math.hypot(dirX, dirZ) || 1;
 
-    // smooth acceleration
-    const accel = targetSpeed > 0 ? 11 : 9;
     const desiredX = (dirX / dl) * targetSpeed;
     const desiredZ = (dirZ / dl) * targetSpeed;
-    this.vel.x = lerp(this.vel.x, desiredX, clamp(accel * dt, 0, 1));
-    this.vel.z = lerp(this.vel.z, desiredZ, clamp(accel * dt, 0, 1));
-    if (targetSpeed === 0) {
-      const damp = clamp(9 * dt, 0, 1);
-      this.vel.x = lerp(this.vel.x, 0, damp);
-      this.vel.z = lerp(this.vel.z, 0, damp);
-    }
+    const k = clamp((targetSpeed > 0 ? ACCEL : DECEL) * dt, 0, 1);
+    this.vel.x = lerp(this.vel.x, desiredX, k);
+    this.vel.z = lerp(this.vel.z, desiredZ, k);
+    if (targetSpeed === 0 && Math.hypot(this.vel.x, this.vel.z) < 0.08) { this.vel.x = 0; this.vel.z = 0; }
+
+    // jump
+    if (input.jump && !this.jumpHeld && this.onGround) { this.vy = JUMP_V; this.onGround = false; }
+    this.jumpHeld = !!input.jump;
 
     let nx = this.pos.x + this.vel.x * dt;
     let nz = this.pos.z + this.vel.z * dt;
     const [rxp, rzp] = this.world.resolve(nx, nz, 0.42);
     this.pos.x = clamp(rxp, -110, 110);
     this.pos.z = clamp(rzp, -110, 110);
-    this.pos.y = heightAt(this.pos.x, this.pos.z);
+
+    const ground = heightAt(this.pos.x, this.pos.z);
+    if (!this.onGround) {
+      this.vy -= GRAVITY * dt;
+      this.pos.y += this.vy * dt;
+      if (this.pos.y <= ground) { this.pos.y = ground; this.vy = 0; this.onGround = true; this.landT = 0.18; }
+    } else {
+      // follow the ground smoothly so slopes don't jolt
+      this.pos.y = lerp(this.pos.y, ground, clamp(dt * 14, 0, 1));
+    }
+    this.landT = Math.max(0, this.landT - dt);
 
     this.speed = Math.hypot(this.vel.x, this.vel.z);
 
-    // face the direction of travel
-    if (this.speed > 0.15) {
+    if (this.speed > 0.2) {
       const want = Math.atan2(this.vel.x, this.vel.z);
       let d = want - this.facing;
       while (d > PI) d -= TAU;
       while (d < -PI) d += TAU;
-      this.facing += clamp(d, -dt * 9, dt * 9);
+      this.facing += clamp(d, -dt * TURN, dt * TURN);
     }
     this.group.position.copy(this.pos);
     this.group.rotation.y = this.facing;
-    this.char.update(dt, { speed: clamp(this.speed / RUN, 0, 1), running: run && this.speed > WALK * 0.9 });
+    // squash a touch on landing
+    const sq = this.landT > 0 ? 1 - 0.09 * (this.landT / 0.18) : 1;
+    this.char.body.scale.set(1 / sq, sq, 1 / sq);
+    this.char.update(dt, {
+      speed: clamp(this.speed / RUN, 0, 1),
+      running: run && this.speed > WALK * 0.85,
+      airborne: !this.onGround,
+    });
 
-    // footsteps by distance travelled
     this.stepDist += this.speed * dt;
-    const stride = run ? 1.75 : 1.55;
-    if (this.stepDist > stride) {
+    const stride = run ? 1.9 : 1.6;
+    if (this.stepDist > stride && this.onGround) {
       this.stepDist = 0;
       if (this.onFootstep) this.onFootstep(run);
     }
 
-    // look input
     if (input.look) {
       this.camYaw -= input.look.x;
       this.camPitch = clamp(this.camPitch + input.look.y, -0.12, 0.95);
-      if (Math.abs(input.look.x) + Math.abs(input.look.y) > 0.0005) this.autoAlignT = 0;
-    }
-    // gentle auto-align behind the player while walking forward
-    this.autoAlignT += dt;
-    if (this.speed > WALK * 0.6 && move.y > 0.5 && this.autoAlignT > 1.1 && this.mode === 'third') {
-      let d = this.facing - this.camYaw;
-      while (d > PI) d -= TAU;
-      while (d < -PI) d += TAU;
-      this.camYaw += d * clamp(dt * 0.9, 0, 1);
     }
 
     this.updateCamera(dt);
@@ -1734,26 +1796,25 @@ class Player {
     const headY = 1.62;
     if (this.mode === 'first') {
       this.camera.position.set(this.pos.x, this.pos.y + headY, this.pos.z);
-      this.camera.rotation.set(-this.camPitch * 0.55, this.camYaw + PI, 0, 'YXZ');
-      // slight bob while walking
-      const bob = Math.sin(this.char.phase || 0) * 0.02 * clamp(this.speed / RUN, 0, 1);
+      // a camera with rotation.y = yaw looks along (-sin, -cos), which is the view forward
+      this.camera.rotation.set(-this.camPitch * 0.5, this.camYaw, 0, 'YXZ');
+      const bob = Math.sin(this.char.phase || 0) * 0.018 * clamp(this.speed / RUN, 0, 1);
       this.camera.position.y += bob;
       this.camPos.copy(this.camera.position);
       return;
     }
     const target = this._v.set(this.pos.x, this.pos.y + 1.5, this.pos.z);
     const cp = Math.cos(this.camPitch), sp = Math.sin(this.camPitch);
-    const dir = new THREE.Vector3(Math.sin(this.camYaw) * cp, sp, Math.cos(this.camYaw) * cp);
+    const dir = this._dir.set(Math.sin(this.camYaw) * cp, sp, Math.cos(this.camYaw) * cp);
     let dist = this.camDist;
-    // pull in if a building is in the way
     for (let i = 1; i <= 6; i++) {
       const t = (i / 6) * dist;
       const px = target.x + dir.x * t, pz = target.z + dir.z * t, py = target.y + dir.y * t;
-      if (this.blocked(px, pz, py)) { dist = Math.max(1.4, t - 0.5); break; }
+      if (this.blocked(px, pz, py)) { dist = Math.max(1.6, t - 0.5); break; }
     }
     this._desired.copy(target).addScaledVector(dir, dist);
     this._desired.y = Math.max(this._desired.y, heightAt(this._desired.x, this._desired.z) + 0.9);
-    const k = clamp(dt * 9, 0, 1);
+    const k = clamp(dt * 14, 0, 1);
     this.camPos.lerp(this._desired, k);
     if (this.camPos.lengthSq() === 0) this.camPos.copy(this._desired);
     this.camera.position.copy(this.camPos);
@@ -1790,6 +1851,9 @@ class Player {
   teleport(x, z, facing) {
     this.pos.set(x, heightAt(x, z), z);
     this.vel.set(0, 0, 0);
+    this.speed = 0;
+    this.vy = 0;
+    this.onGround = true;
     if (facing != null) { this.facing = facing; this.camYaw = facing; }
     this.group.position.copy(this.pos);
     this.camPos.set(0, 0, 0);
@@ -2122,7 +2186,7 @@ const $ = (id) => document.getElementById(id);
 class UI {
   constructor(hooks = {}) {
     this.hooks = hooks;
-    this.input = { move: { x: 0, y: 0 }, look: { x: 0, y: 0 }, run: false };
+    this.input = { move: { x: 0, y: 0 }, look: { x: 0, y: 0 }, run: false, jump: false };
     this.dialogueOpen = false;
     this.dialogueLines = [];
     this.dialogueIndex = 0;
@@ -2181,8 +2245,8 @@ class UI {
     zone.addEventListener('pointermove', (e) => {
       if (!last || e.pointerId !== last.id) return;
       const dx = e.clientX - last.x, dy = e.clientY - last.y;
-      this.input.look.x += dx * 0.0038;
-      this.input.look.y += dy * 0.0030;
+      this.input.look.x += dx * 0.0062;
+      this.input.look.y += dy * 0.0046;
       last = { x: e.clientX, y: e.clientY, id: e.pointerId };
     });
     const end = () => { last = null; };
@@ -2191,17 +2255,36 @@ class UI {
   }
 
   bindButtons() {
-    const run = $('btnRun');
-    const on = (e) => { e.preventDefault(); this.input.run = true; run.classList.add('down'); if (this.hooks.onFirstTouch) this.hooks.onFirstTouch(); };
-    const off = () => { this.input.run = false; run.classList.remove('down'); };
-    run.addEventListener('pointerdown', on);
-    run.addEventListener('pointerup', off);
-    run.addEventListener('pointercancel', off);
-    run.addEventListener('pointerleave', off);
+    const buzz = (ms = 12) => { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} };
 
-    $('btnCam').addEventListener('click', (e) => { e.preventDefault(); if (this.hooks.onCamera) this.hooks.onCamera(); });
-    $('btnTalk').addEventListener('click', (e) => { e.preventDefault(); if (this.hooks.onTalk) this.hooks.onTalk(); });
-    $('btnMenu').addEventListener('click', (e) => { e.preventDefault(); if (this.hooks.onMenu) this.hooks.onMenu(); });
+    // run is a tap-to-toggle: one thumb, no holding
+    const run = $('btnRun');
+    run.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      this.input.run = !this.input.run;
+      run.classList.toggle('on', this.input.run);
+      buzz();
+      if (this.hooks.onFirstTouch) this.hooks.onFirstTouch();
+    });
+
+    // jump: held state, the player triggers on the press edge
+    const jump = $('btnJump');
+    const jOn = (e) => {
+      e.preventDefault();
+      this.input.jump = true;
+      jump.classList.add('down');
+      buzz(14);
+      if (this.hooks.onFirstTouch) this.hooks.onFirstTouch();
+    };
+    const jOff = () => { this.input.jump = false; jump.classList.remove('down'); };
+    jump.addEventListener('pointerdown', jOn);
+    jump.addEventListener('pointerup', jOff);
+    jump.addEventListener('pointercancel', jOff);
+    jump.addEventListener('pointerleave', jOff);
+
+    $('btnCam').addEventListener('click', (e) => { e.preventDefault(); buzz(); if (this.hooks.onCamera) this.hooks.onCamera(); });
+    $('btnTalk').addEventListener('click', (e) => { e.preventDefault(); buzz(); if (this.hooks.onTalk) this.hooks.onTalk(); });
+    $('btnMenu').addEventListener('click', (e) => { e.preventDefault(); buzz(); if (this.hooks.onMenu) this.hooks.onMenu(); });
 
     $('dlgNext').addEventListener('click', (e) => { e.preventDefault(); this.advanceDialogue(); });
     $('dlg').addEventListener('click', (e) => { e.preventDefault(); this.advanceDialogue(); });
@@ -2217,6 +2300,23 @@ class UI {
     for (const b of $('qualitySeg').querySelectorAll('button')) {
       b.addEventListener('click', () => this.hooks.onQuality && this.hooks.onQuality(b.dataset.q));
     }
+    for (const b of $('sizeSeg').querySelectorAll('button')) {
+      b.addEventListener('click', () => this.hooks.onBtnSize && this.hooks.onBtnSize(b.dataset.size));
+    }
+    for (const b of $('sideSeg').querySelectorAll('button')) {
+      b.addEventListener('click', () => this.hooks.onBtnSide && this.hooks.onBtnSide(b.dataset.side));
+    }
+  }
+
+  // ---- control layout the player can adjust ----
+  applyLayout(size = 'm', side = 'right') {
+    const scale = size === 's' ? 0.84 : size === 'l' ? 1.1 : 1;
+    const stick = size === 's' ? 0.92 : size === 'l' ? 1.0 : 1;
+    document.documentElement.style.setProperty('--btn', String(scale));
+    document.documentElement.style.setProperty('--stick', String(stick));
+    document.body.classList.toggle('side-left', side === 'left');
+    for (const b of $('sizeSeg').querySelectorAll('button')) b.classList.toggle('on', b.dataset.size === size);
+    for (const b of $('sideSeg').querySelectorAll('button')) b.classList.toggle('on', b.dataset.side === side);
   }
 
   bindKeyboard() {
@@ -2225,17 +2325,17 @@ class UI {
       if (e.code === 'KeyC') this.hooks.onCamera && this.hooks.onCamera();
       if (e.code === 'KeyE') this.hooks.onTalk && this.hooks.onTalk();
       if (e.code === 'Escape') this.hooks.onMenu && this.hooks.onMenu();
-      if (e.code === 'Space' && this.dialogueOpen) this.advanceDialogue();
+      if (e.code === 'Space') { if (this.dialogueOpen) this.advanceDialogue(); else this.input.jump = true; }
     });
-    window.addEventListener('keyup', (e) => { this.keys[e.code] = false; });
+    window.addEventListener('keyup', (e) => { this.keys[e.code] = false; if (e.code === 'Space') this.input.jump = false; });
     // mouse look for desktop testing
     const c = $('c');
     let drag = null;
     c.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') drag = { x: e.clientX, y: e.clientY }; });
     window.addEventListener('pointermove', (e) => {
       if (!drag) return;
-      this.input.look.x += (e.clientX - drag.x) * 0.0038;
-      this.input.look.y += (e.clientY - drag.y) * 0.0030;
+      this.input.look.x += (e.clientX - drag.x) * 0.0062;
+      this.input.look.y += (e.clientY - drag.y) * 0.0046;
       drag = { x: e.clientX, y: e.clientY };
     });
     window.addEventListener('pointerup', () => { drag = null; });
@@ -2253,7 +2353,7 @@ class UI {
     const look = { x: this.input.look.x, y: this.input.look.y };
     this.input.look.x = 0; this.input.look.y = 0;
     const run = this.input.run || !!k.ShiftLeft || !!k.ShiftRight;
-    return { move, look, run };
+    return { move, look, run, jump: !!this.input.jump };
   }
 
   /* -------- hud -------- */
@@ -2368,6 +2468,8 @@ const state = {
   seen: {},
   quality: 'auto',
   sound: true,
+  btnSize: 'm',
+  btnSide: 'right',
   started: false,
   dialogueNpc: null,
 };
@@ -2387,6 +2489,8 @@ const ui = new UI({
     saveGame();
   },
   onQuality: (q) => { state.quality = q; ui.setQualityUI(q); applyQuality(q); saveGame(); },
+  onBtnSize: (sz) => { state.btnSize = sz; ui.applyLayout(state.btnSize, state.btnSide); saveGame(); },
+  onBtnSide: (side) => { state.btnSide = side; ui.applyLayout(state.btnSize, state.btnSide); saveGame(); },
   onCamera: () => {
     const m = player.toggleMode();
     ui.toast(m === 'first' ? 'منظور أول' : 'منظور ثالث');
@@ -2449,6 +2553,8 @@ function saveGame() {
     seen: state.seen,
     quality: state.quality,
     sound: state.sound,
+    btnSize: state.btnSize,
+    btnSide: state.btnSide,
     ts: Date.now(),
   };
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch (e) { /* private mode */ }
@@ -2472,6 +2578,8 @@ function startGame(continueSave) {
     state.seen = savedGame.seen || {};
     state.quality = savedGame.quality || 'auto';
     state.sound = savedGame.sound !== false;
+    state.btnSize = savedGame.btnSize || 'm';
+    state.btnSide = savedGame.btnSide || 'right';
     world.setClock(savedGame.hours ?? 7.4, state.day);
     player.setMode(savedGame.camMode || 'third');
     player.teleport(savedGame.x ?? -6, savedGame.z ?? 13, savedGame.facing ?? 0.5);
@@ -2482,6 +2590,7 @@ function startGame(continueSave) {
   }
   ui.setQualityUI(state.quality);
   ui.setSoundUI(state.sound);
+  ui.applyLayout(state.btnSize, state.btnSide);
   applyQuality(state.quality);
   state.started = true;
   ui.showHUD();
@@ -2548,7 +2657,7 @@ function frame(now) {
     player.camera.position.fromArray(freeCam.pos);
     player.camera.lookAt(freeCam.look[0], freeCam.look[1], freeCam.look[2]);
   } else {
-    player.update(dt, frozen ? { move: { x: 0, y: 0 }, look: { x: 0, y: 0 }, run: false } : input);
+    player.update(dt, frozen ? { move: { x: 0, y: 0 }, look: { x: 0, y: 0 }, run: false, jump: false } : input);
   }
   npcs.update(dt, world.hours, player.pos);
 
@@ -2579,6 +2688,7 @@ player.onFootstep = (run) => Audio.footstep(run);
 resize();
 applyQuality(savedGame?.quality || 'auto');
 ui.setQualityUI(savedGame?.quality || 'auto');
+ui.applyLayout(savedGame?.btnSize || 'm', savedGame?.btnSide || 'right');
 ui.setSoundUI(savedGame?.sound !== false);
 ui.showContinue(!!savedGame);
 if (savedGame) {
@@ -2591,7 +2701,7 @@ setTimeout(() => ui.hideLoading(), 260);
 
 // test / debug hook
 window.__alpine = {
-  world, player, npcs, scene, renderer, state,
+  world, player, npcs, scene, renderer, state, ui,
   setHour: (h) => world.setClock(h),
   start: () => startGame(!!savedGame),
   fps: () => fpsShown,

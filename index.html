@@ -68,6 +68,12 @@ html, body {
   border-radius: 999px; padding: 4px 12px; backdrop-filter: blur(8px);
   transition: opacity 0.4s;
 }
+#btnJournal {
+  pointer-events: auto; margin-inline-start: auto;
+  width: 42px; height: 42px; border-radius: 13px; font-size: 17px;
+  background: var(--panel); color: var(--ink); border: 1px solid var(--line);
+  backdrop-filter: blur(10px); box-shadow: var(--shadow);
+}
 #btnMenu {
   pointer-events: auto; margin-inline-start: auto;
   width: 42px; height: 42px; border-radius: 13px; font-size: 17px;
@@ -184,6 +190,46 @@ body.side-left #btnTalk { right: auto; left: calc(58px * var(--btn)); }
 }
 
 /* ---------- menu ---------- */
+/* reading + journal panels */
+#reader, #journal {
+  position: fixed; inset: 0; z-index: 22;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(6, 12, 20, 0.66); backdrop-filter: blur(6px); padding: 14px;
+}
+.sheet {
+  width: min(460px, 100%); max-height: 84vh; display: flex; flex-direction: column;
+  background: var(--panel-solid); border: 1px solid var(--line);
+  border-radius: 20px; padding: 16px 16px 12px; box-shadow: var(--shadow);
+}
+.sheet h3 { margin: 0 0 10px; font-size: 17px; color: var(--gold); font-weight: 700; }
+.paper {
+  overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 4px 2px 10px;
+  font-size: 14.5px; line-height: 1.9; color: #f3e9d4;
+  background: linear-gradient(180deg, rgba(246,239,220,0.07), rgba(246,239,220,0.03));
+  border: 1px solid rgba(246,236,216,0.10); border-radius: 12px; padding: 12px;
+}
+.paper p { margin: 0 0 10px; }
+.jlist { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.jitem {
+  border: 1px solid rgba(246,236,216,0.10); border-radius: 12px;
+  padding: 10px 12px; margin-bottom: 8px; background: rgba(255,255,255,0.03);
+}
+.jitem.done { opacity: 0.6; }
+.jitem .jt { font-weight: 700; font-size: 14px; color: var(--ink); margin-bottom: 3px; }
+.jitem .jo { font-size: 12.5px; color: var(--gold); line-height: 1.7; }
+.jitem.done .jo { color: var(--ink-dim); }
+.jempty { font-size: 13px; color: var(--ink-dim); line-height: 1.8; }
+
+/* dialogue choices */
+#dlgChoices { display: flex; flex-direction: column; gap: 7px; margin: 10px 0 2px; }
+.choice {
+  font-family: inherit; font-size: 14px; text-align: right; line-height: 1.5;
+  color: var(--ink); background: rgba(232,196,119,0.10);
+  border: 1px solid rgba(232,196,119,0.35); border-radius: 12px;
+  padding: 10px 14px;
+}
+.choice:active { background: rgba(232,196,119,0.3); }
+
 #menu, #start {
   position: fixed; inset: 0; z-index: 20;
   display: flex; align-items: center; justify-content: center;
@@ -281,6 +327,7 @@ body.side-left #btnTalk { right: auto; left: calc(58px * var(--btn)); }
     <div id="dayLabel">اليوم الأول</div>
   </div>
   <div id="zoneLabel">ساحة القرية</div>
+  <button id="btnJournal" aria-label="المفكرة">📖</button>
   <button id="btnMenu" aria-label="القائمة">☰</button>
 </div>
 
@@ -300,7 +347,24 @@ body.side-left #btnTalk { right: auto; left: calc(58px * var(--btn)); }
 <div id="dlg" class="hidden">
   <div id="dlgHead"><span id="dlgName"></span><span id="dlgRole"></span></div>
   <div id="dlgText"></div>
+  <div id="dlgChoices" class="hidden"></div>
   <div id="dlgFoot"><span id="dlgHint">اضغط للمتابعة</span><button id="dlgNext">التالي ›</button></div>
+</div>
+
+<div id="reader" class="hidden">
+  <div class="sheet">
+    <h3 id="readerTitle"></h3>
+    <div id="readerBody" class="paper"></div>
+    <button id="readerClose" class="primary">إغلاق</button>
+  </div>
+</div>
+
+<div id="journal" class="hidden">
+  <div class="sheet">
+    <h3>المفكرة</h3>
+    <div id="journalBody" class="jlist"></div>
+    <button id="journalClose" class="primary">إغلاق</button>
+  </div>
 </div>
 
 <div id="menu" class="hidden">
@@ -835,6 +899,8 @@ class World {
     this.hours = 7.4;
     this.day = 1;
     this.snowLevel = 1;
+    this.indoor = false;
+    this.snowEnabled = true;
     this.windPhase = 0;
     this._tmp = new THREE.Vector3();
 
@@ -847,6 +913,8 @@ class World {
     this.buildSnow();
     this.update(0, { camera: null });
   }
+
+  setIndoor(on) { this.indoor = !!on; }
 
   /* ---------------- lights ---------------- */
   buildLights() {
@@ -1400,6 +1468,27 @@ World.prototype.buildVillage = function () {
     this.lampLights.push(L);
   }
 
+  // the old house door, where the player walks in
+  this.houseDoor = new THREE.Vector3(-17.4, 0, 12);
+
+  // the little footbridge on the east path, broken until Lukas repairs it
+  this.bridgePlanks = [];
+  const bg = new GB();
+  const bx = 31, bz = 2;
+  for (const sx of [-1, 1]) bg.b('#5a3d2a', bx, 0.28, bz + sx * 1.5, 4.2, 0.16, 0.16);
+  for (const sx of [-1, 1]) bg.b('#5a3d2a', bx + sx * 1.9, 0.14, bz, 0.18, 0.4, 3.2);
+  const bMesh = new THREE.Mesh(bg.build(), new THREE.MeshLambertMaterial({ map: surfaceTexture(), vertexColors: true }));
+  bMesh.receiveShadow = true;
+  this.scene.add(bMesh);
+  for (let i = 0; i < 9; i++) {
+    const p = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.1, 3.0), new THREE.MeshLambertMaterial({ color: i % 2 ? '#7a5638' : '#6b4a32' }));
+    p.position.set(bx - 1.7 + i * 0.42, 0.38, bz);
+    p.receiveShadow = true;
+    this.scene.add(p);
+    this.bridgePlanks.push(p);
+  }
+  this.setBridgeRepaired(false);
+
   // NPC anchor points
   this.npcAnchors = {
     fountain: new THREE.Vector3(0, 0, 5.6),
@@ -1446,6 +1535,19 @@ function larchGeometry() {
   g.cone('#e8f2ff', 0, 2.2, 0, 0.6, 0.5, 0.6);
   return g.build();
 }
+
+World.prototype.setBridgeRepaired = function (fixed) {
+  if (!this.bridgePlanks) return;
+  this.bridgePlanks.forEach((p, i) => {
+    if (!fixed && (i === 3 || i === 5)) {
+      p.visible = false;
+    } else {
+      p.visible = true;
+      p.rotation.z = fixed ? 0 : (i % 3 === 0 ? 0.02 : 0);
+      p.position.y = 0.38;
+    }
+  });
+};
 
 World.prototype.buildForest = function () {
   const R = mulberry(70707);
@@ -1598,6 +1700,15 @@ World.prototype.update = function (dt, ctx = {}) {
   }
   for (const L of this.lampLights) L.intensity = night * 9;
 
+  // inside the house: no sun, no snow, just the room's own lights
+  if (this.indoor) {
+    this.sun.intensity = 0.04;
+    this.hemi.intensity = 0.30;
+    this.amb.intensity = 0.14;
+    this.moon.intensity = 0;
+  }
+  if (this.snow) this.snow.visible = this.snowEnabled && !this.indoor;
+
   // sky follows the camera so it never clips
   if (cam) { this.sky.position.copy(cam.position); }
 
@@ -1685,6 +1796,10 @@ class Player {
     this.vel = new THREE.Vector3();
     this.vy = 0;
     this.onGround = true;
+    this.floorY = null;      // set when indoors
+    this.bounds = null;      // optional clamp callback
+    this.camBounds = null;   // optional camera clamp (indoors)
+    this.camDistFn = null;   // optional max distance (indoors)
     this.jumpHeld = false;
     this.landT = 0;
     this.facing = opts.facing ?? 0.5;
@@ -1745,7 +1860,8 @@ class Player {
     this.pos.x = clamp(rxp, -110, 110);
     this.pos.z = clamp(rzp, -110, 110);
 
-    const ground = heightAt(this.pos.x, this.pos.z);
+    const ground = this.groundAt(this.pos.x, this.pos.z);
+    if (this.bounds) this.bounds(this.pos);
     if (!this.onGround) {
       this.vy -= GRAVITY * dt;
       this.pos.y += this.vy * dt;
@@ -1792,6 +1908,8 @@ class Player {
     this.trackZone();
   }
 
+  groundAt(x, z) { return this.floorY != null ? this.floorY : heightAt(x, z); }
+
   updateCamera(dt) {
     const headY = 1.62;
     if (this.mode === 'first') {
@@ -1807,13 +1925,15 @@ class Player {
     const cp = Math.cos(this.camPitch), sp = Math.sin(this.camPitch);
     const dir = this._dir.set(Math.sin(this.camYaw) * cp, sp, Math.cos(this.camYaw) * cp);
     let dist = this.camDist;
+    if (this.camDistFn) dist = this.camDistFn(target, dir.x, dir.z, dist);
     for (let i = 1; i <= 6; i++) {
       const t = (i / 6) * dist;
       const px = target.x + dir.x * t, pz = target.z + dir.z * t, py = target.y + dir.y * t;
       if (this.blocked(px, pz, py)) { dist = Math.max(1.6, t - 0.5); break; }
     }
     this._desired.copy(target).addScaledVector(dir, dist);
-    this._desired.y = Math.max(this._desired.y, heightAt(this._desired.x, this._desired.z) + 0.9);
+    this._desired.y = Math.max(this._desired.y, this.groundAt(this._desired.x, this._desired.z) + 0.9);
+    if (this.camBounds) this.camBounds(this._desired);
     const k = clamp(dt * 14, 0, 1);
     this.camPos.lerp(this._desired, k);
     if (this.camPos.lengthSq() === 0) this.camPos.copy(this._desired);
@@ -1849,7 +1969,7 @@ class Player {
   }
 
   teleport(x, z, facing) {
-    this.pos.set(x, heightAt(x, z), z);
+    this.pos.set(x, this.groundAt(x, z), z);
     this.vel.set(0, 0, 0);
     this.speed = 0;
     this.vy = 0;
@@ -1969,6 +2089,24 @@ const NPCS = [
       night: ['إيه اللي جابك هنا في الضلمة دي؟', 'أنا رايحة، بس قابلني بكرة عند النافورة. عندي حاجة أوريك.'],
     },
   },
+  {
+    id: 'sophie', name: 'صوفي', role: 'أمينة المكتبة',
+    palette: { coat: '#4a5a6b', coatDark: '#37454f', trouser: '#33304a', boot: '#3f2d1e', hat: '#d8cbb4', hatDark: '#4a5a6b', scarf: '#8f4a58', mitten: '#8f4a58', skin: '#eccaa8' },
+    home: 'sophie',
+    schedule: [
+      { from: 0, to: 8, at: [-18.2, -24] },
+      { from: 8, to: 12, at: [-17.6, -22.4] },
+      { from: 12, to: 16, at: [-4.6, 4.2] },
+      { from: 16, to: 20, at: [-17.6, -22.4] },
+      { from: 20, to: 24, at: [-18.2, -24] },
+    ],
+    lines: {
+      morning: ['صباح الخير. أنا صوفي، أمينة مكتبة القرية.'],
+      day: ['المكتبة مقفولة من سنين، بس الكتب لسه جواها.'],
+      evening: ['الجو بيسقّع. خد بالك وانت راجع.'],
+      night: ['القرية بتنام بدري. أنا كمان.'],
+    },
+  },
 ];
 
 class NPCManager {
@@ -2056,6 +2194,538 @@ class NPCManager {
     const key = `${npc.def.id}:${period}`;
     const count = seen[key] || 0;
     return { key, index: count % lines.length, text: lines[count % lines.length], period, first: count === 0 };
+  }
+}
+
+
+/* ===== interior.js ===== */
+// Alpine Life — inside the old house: the room, the grandfather's box, the locked cupboard.
+
+
+const BASE = new THREE.Vector3(0, -60, 0);
+const W = 7.0, D = 6.2, H = 2.9;          // room footprint
+
+class Interior {
+  constructor(scene) {
+    this.scene = scene;
+    this.group = new THREE.Group();
+    this.group.position.copy(BASE);
+    this.group.visible = false;
+    scene.add(this.group);
+    this.boxOpen = 0;
+    this.boxOpenTarget = 0;
+    this.cupOpen = 0;
+    this.cupOpenTarget = 0;
+    this.fireT = 0;
+    this.build();
+  }
+
+  build() {
+    const g = new GB(), glow = new GB();
+    // floor: planks
+    for (let i = 0; i < 14; i++) {
+      const z = -D / 2 + (i + 0.5) * (D / 14);
+      g.b(i % 2 ? '#6b4a32' : '#5f4229', 0, 0, z, W, 0.12, D / 14 - 0.02);
+    }
+    // walls: horizontal log courses
+    const logCols = ['#5a3f2a', '#63472f', '#553b27'];
+    for (let i = 0; i < 9; i++) {
+      const y = 0.16 + i * 0.32;
+      g.b(logCols[i % 3], 0, y, -D / 2 - 0.06, W + 0.2, 0.32, 0.14);       // back
+      g.b(logCols[(i + 1) % 3], -W / 2 - 0.06, y, 0, 0.14, 0.32, D);        // left
+      g.b(logCols[(i + 2) % 3], W / 2 + 0.06, y, 0, 0.14, 0.32, D);         // right
+    }
+    // front wall with a doorway
+    for (let i = 0; i < 9; i++) {
+      const y = 0.16 + i * 0.32;
+      g.b(logCols[i % 3], -W / 4 - 0.55, y, D / 2 + 0.06, W / 2 - 1.1, 0.32, 0.14);
+      g.b(logCols[(i + 1) % 3], W / 4 + 0.55, y, D / 2 + 0.06, W / 2 - 1.1, 0.32, 0.14);
+    }
+    // door frame and the door itself (open)
+    g.b('#3f2d1e', -0.72, 1.1, D / 2 + 0.08, 0.16, 2.2, 0.2);
+    g.b('#3f2d1e', 0.72, 1.1, D / 2 + 0.08, 0.16, 2.2, 0.2);
+    g.b('#3f2d1e', 0, 2.24, D / 2 + 0.08, 1.6, 0.18, 0.2);
+    g.b('#5a3d2a', -0.66, 1.05, D / 2 + 0.5, 0.1, 2.1, 1.0, 0.9);   // door swung open
+    // ceiling and beams
+    g.b('#4a3322', 0, H, 0, W + 0.3, 0.14, D + 0.3);
+    for (let i = -1; i <= 1; i++) g.b('#3f2d1e', i * 2.2, H - 0.16, 0, 0.22, 0.22, D);
+    // window on the right wall, warm daylight outside
+    g.b('#3f2d1e', W / 2 - 0.02, 1.75, -0.6, 0.1, 1.3, 1.5);
+    glow.b('#cfe6f7', W / 2 - 0.12, 1.75, -0.6, 0.04, 1.15, 1.35);
+    g.b('#3f2d1e', W / 2 - 0.1, 1.75, -0.6, 0.08, 0.07, 1.4);
+    g.b('#3f2d1e', W / 2 - 0.1, 1.75, -0.6, 0.08, 1.25, 0.07);
+
+    // fireplace on the left wall
+    g.b('#7d848c', -W / 2 + 0.35, 0.6, -1.4, 0.7, 1.2, 1.6);
+    g.b('#9aa0a6', -W / 2 + 0.3, 1.3, -1.4, 0.9, 0.2, 1.8);
+    g.b('#2a1e15', -W / 2 + 0.62, 0.42, -1.4, 0.2, 0.62, 1.0);
+    glow.b('#ff8a3c', -W / 2 + 0.72, 0.34, -1.4, 0.06, 0.42, 0.8);
+    // bed
+    g.b('#4a3222', -W / 2 + 1.0, 0.32, 1.7, 1.9, 0.36, 2.4);
+    g.b('#e8e0d0', -W / 2 + 1.0, 0.58, 1.7, 1.75, 0.2, 2.2);
+    g.b('#8f4a58', -W / 2 + 1.0, 0.66, 2.3, 1.75, 0.16, 1.0);
+    g.b('#f2ede2', -W / 2 + 1.0, 0.72, 0.8, 1.4, 0.22, 0.5);
+    // table + chairs
+    g.b('#6b4a32', 1.3, 0.72, 0.9, 1.7, 0.1, 1.1);
+    for (const [lx, lz] of [[-0.7, -0.4], [0.7, -0.4], [-0.7, 0.4], [0.7, 0.4]]) g.b('#4a3222', 1.3 + lx, 0.36, 0.9 + lz, 0.1, 0.72, 0.1);
+    for (const [cx, cz, rot] of [[1.3, 1.75, 0], [1.3, 0.05, PI]]) {
+      g.b('#5a3d2a', cx, 0.42, cz, 0.5, 0.08, 0.5, rot);
+      g.b('#5a3d2a', cx, 0.72, cz - 0.22, 0.5, 0.6, 0.08, rot);
+      for (const [ox, oz] of [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]]) g.b('#4a3222', cx + ox, 0.21, cz + oz, 0.07, 0.42, 0.07);
+    }
+    // shelf with books
+    g.b('#4a3222', 2.5, 1.9, -2.6, 1.9, 0.08, 0.4);
+    g.b('#4a3222', 2.5, 1.35, -2.6, 1.9, 0.08, 0.4);
+    const R = { v: 0 };
+    const bookCols = ['#8f4a58', '#3f6b73', '#a8762f', '#4a6b3a', '#5a4a7a'];
+    for (let s = 0; s < 2; s++) for (let i = 0; i < 9; i++) {
+      const y = (s ? 1.98 : 1.43) + 0.13;
+      g.b(bookCols[(i + s) % 5], 1.7 + i * 0.2, y, -2.6, 0.1, 0.26 + (i % 3) * 0.04, 0.26);
+    }
+    // rug
+    g.b('#7a4a3a', 0.2, 0.08, 0.4, 2.6, 0.04, 2.0);
+    g.b('#9a6a4a', 0.2, 0.09, 0.4, 2.2, 0.04, 1.6);
+    // hanging lamp
+    g.b('#2a2a30', 0, H - 0.4, 0, 0.05, 0.8, 0.05);
+    g.cone('#2a2a30', 0, H - 0.85, 0, 0.5, 0.3, 0.5);
+    glow.b('#ffe2ad', 0, H - 0.95, 0, 0.26, 0.16, 0.26);
+
+    const mat = new THREE.MeshLambertMaterial({ map: surfaceTexture(), vertexColors: true });
+    const mesh = new THREE.Mesh(g.build(), mat);
+    mesh.castShadow = false; mesh.receiveShadow = true;
+    this.group.add(mesh);
+    this.glowMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+    this.group.add(new THREE.Mesh(glow.build(), this.glowMat));
+
+    // ---- the grandfather's box ----
+    this.box = new THREE.Group();
+    this.box.position.set(-1.9, 0.06, -1.9);
+    this.group.add(this.box);
+    const bg = new GB(), bglow = new GB();
+    bg.b('#5a3a24', 0, 0.28, 0, 1.0, 0.56, 0.66);
+    bg.b('#3a2416', 0, 0.5, 0, 1.04, 0.08, 0.7);
+    for (const x of [-0.34, 0.34]) bg.b('#8a7a5a', x, 0.28, 0, 0.08, 0.56, 0.68);
+    bg.b('#c9a24a', 0, 0.3, 0.35, 0.18, 0.2, 0.06);
+    const boxBody = new THREE.Mesh(bg.build(), mat);
+    boxBody.castShadow = false;
+    this.box.add(boxBody);
+    this.lid = new THREE.Group();
+    this.lid.position.set(0, 0.56, -0.33);
+    const lg = new GB();
+    lg.b('#6b4a32', 0, 0.06, 0.33, 1.0, 0.12, 0.66);
+    lg.b('#3a2416', 0, 0.13, 0.33, 1.04, 0.04, 0.7);
+    this.lid.add(new THREE.Mesh(lg.build(), mat));
+    this.box.add(this.lid);
+    // the letter inside, revealed when the lid opens
+    this.letter = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.34), new THREE.MeshBasicMaterial({ color: '#f6efdc' }));
+    this.letter.rotation.x = -PI / 2;
+    this.letter.position.set(0, 0.56, 0);
+    this.letter.visible = false;
+    this.box.add(this.letter);
+
+    // ---- the locked cupboard ----
+    this.cupboard = new THREE.Group();
+    this.cupboard.position.set(2.55, 0, -2.72);
+    this.group.add(this.cupboard);
+    const cg = new GB();
+    cg.b('#5a3d2a', 0, 1.0, 0, 1.4, 2.0, 0.6);
+    cg.b('#4a3222', 0, 2.04, 0, 1.5, 0.1, 0.66);
+    cg.b('#3f2d1e', 0, 1.0, 0.31, 0.06, 2.0, 0.02);
+    cg.b('#c9a24a', -0.1, 1.0, 0.33, 0.08, 0.14, 0.04);
+    this.cupboard.add(new THREE.Mesh(cg.build(), mat));
+    this.cupDoors = [];
+    for (const side of [-1, 1]) {
+      const door = new THREE.Group();
+      door.position.set(side * 0.34, 1.0, 0.32);
+      const dg = new GB();
+      dg.b('#6b4a32', -side * 0.34, 0, 0, 0.66, 1.96, 0.06);
+      dg.b('#3f2d1e', -side * 0.34, 0, 0.04, 0.5, 1.6, 0.02);
+      door.add(new THREE.Mesh(dg.build(), mat));
+      this.cupboard.add(door);
+      this.cupDoors.push({ door, side });
+    }
+    // the notebook sitting inside
+    this.notebook = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.44), new THREE.MeshBasicMaterial({ color: '#e8dfc9' }));
+    this.notebook.rotation.x = -PI / 2;
+    this.notebook.position.set(0, 1.35, -2.55);
+    this.notebook.visible = false;
+    this.group.add(this.notebook);
+
+    // ---- lights ----
+    this.lamp = new THREE.PointLight(0xffe0b0, 26, 14, 2);
+    this.lamp.position.set(0, H - 1.0, 0);
+    this.group.add(this.lamp);
+    this.fireLight = new THREE.PointLight(0xff9a4c, 11, 9, 2);
+    this.fireLight.position.set(-W / 2 + 1.0, 0.6, -1.4);
+    this.group.add(this.fireLight);
+    this.fill = new THREE.PointLight(0xcfe0f2, 9, 12, 2);
+    this.fill.position.set(1.6, 2.2, 1.6);
+    this.group.add(this.fill);
+  }
+
+  show(on) {
+    this.group.visible = on;
+  }
+
+  get offset() { return BASE; }
+
+  // where the player stands when walking in
+  get entry() { return new THREE.Vector3(BASE.x, BASE.y, BASE.z + 1.5); }
+
+  interactables() {
+    return [
+      { id: 'box', label: this.boxOpenTarget > 0.5 ? 'الصندوق مفتوح' : 'افتح صندوق الجد', pos: new THREE.Vector3(BASE.x - 1.9, BASE.y, BASE.z - 1.9), r: 1.9 },
+      { id: 'cupboard', label: 'الخزانة', pos: new THREE.Vector3(BASE.x + 2.5, BASE.y, BASE.z - 2.3), r: 2.0 },
+      { id: 'exit', label: 'اخرج من البيت', pos: new THREE.Vector3(BASE.x, BASE.y, BASE.z + 3.0), r: 1.7 },
+    ];
+  }
+
+  openBox() { this.boxOpenTarget = 1; this.letter.visible = true; }
+  openCupboard() { this.cupOpenTarget = 1; this.notebook.visible = true; }
+  setBoxOpened(v) { this.boxOpenTarget = v ? 1 : 0; this.boxOpen = this.boxOpenTarget; this.letter.visible = v; }
+  setCupboardOpened(v) { this.cupOpenTarget = v ? 1 : 0; this.cupOpen = this.cupOpenTarget; this.notebook.visible = v; }
+
+  update(dt) {
+    if (!this.group.visible) return;
+    this.fireT += dt;
+    const flick = 0.8 + Math.sin(this.fireT * 11) * 0.12 + Math.sin(this.fireT * 23.7) * 0.08;
+    this.fireLight.intensity = 10 * flick;
+    if (this.glowMat) this.glowMat.color.setScalar(0.9 + Math.sin(this.fireT * 7) * 0.06);
+    this.boxOpen = lerp(this.boxOpen, this.boxOpenTarget, clamp(dt * 5, 0, 1));
+    this.lid.rotation.x = -this.boxOpen * 1.9;
+    this.cupOpen = lerp(this.cupOpen, this.cupOpenTarget, clamp(dt * 5, 0, 1));
+    for (const { door, side } of this.cupDoors) door.rotation.y = side * this.cupOpen * 1.7;
+  }
+
+  clampCam(v) {
+    v.x = clamp(v.x, BASE.x - W / 2 + 0.45, BASE.x + W / 2 - 0.45);
+    v.z = clamp(v.z, BASE.z - D / 2 + 0.45, BASE.z + D / 2 - 0.45);
+    v.y = clamp(v.y, BASE.y + 0.5, BASE.y + H - 0.2);
+    return v;
+  }
+
+  camDistance(pos, dx, dz, wanted) {
+    const maxX = dx > 0.001 ? (BASE.x + W / 2 - 0.45 - pos.x) / dx : dx < -0.001 ? (BASE.x - W / 2 + 0.45 - pos.x) / dx : 99;
+    const maxZ = dz > 0.001 ? (BASE.z + D / 2 - 0.45 - pos.z) / dz : dz < -0.001 ? (BASE.z - D / 2 + 0.45 - pos.z) / dz : 99;
+    return Math.max(1.0, Math.min(wanted, maxX - 0.15, maxZ - 0.15));
+  }
+
+  // keep the player inside the room
+  clampPos(pos) {
+    pos.x = clamp(pos.x, BASE.x - W / 2 + 0.5, BASE.x + W / 2 - 0.5);
+    pos.z = clamp(pos.z, BASE.z - D / 2 + 0.5, BASE.z + D / 2 - 0.3);
+    pos.y = BASE.y;
+    return pos;
+  }
+}
+
+
+/* ===== story.js ===== */
+// Alpine Life — Chapter 1: quests, flags, and the villagers' conversations.
+
+const LETTER = `إلى اللي هيفتح الصندوق ده،
+
+لو انت بتقرا الرسالة دي، يبقى أنا مش موجود، ويبقى البيت بقى بتاعك.
+
+البيت مش زي ما هو باين. فيه أوضة ورا، وفيها خزانة قفلها مش بتاع البيت ده، المفتاح عند العمدة. جواها المفكرة اللي كتبت فيها كل حاجة، ومن غيرها مش هتفهم باقي الحكاية.
+
+أنا كنت بمشي في الغابة كل يوم قبل الفجر، ومحدش كان عارف. لو عايز تعرف الباقي، ابدأ من هناك.
+
+— جدك إبراهيم`;
+
+const NOTEBOOK = `المفكرة ناقصة. أول عشر صفحات اتشالت بالسكينة، والباقي مكتوب بخط صغير:
+
+«١٤ مارس. الجسر القديم اتكسر تاني. لو حد صلّحه من غير ما يعرف، الخشب مش هيعيش.»
+
+«٢١ مارس. مارتن عارف أكتر من اللي بيقوله. سألته عن الطريق فوق وقال إنه مقفول من زمان.»
+
+«٣ أبريل. الخريطة في الصندوق. العلامة اللي على حافة الغابة مش علامة حد من القرية.»
+
+وفي آخر صفحة، بكلمات مقطوعة: «...لو وصلت لحد هنا، متكملش لوحدك.»
+
+على ظهر المفكرة خريطة مرسومة بالإيد، وفيها علامة حمرا على حافة الغابة.`;
+
+// ---- quests ----
+const QUESTS = {
+  q_home: { title: 'البيت القديم', steps: [{ t: 'ادخل البيت القديم من بابه', type: 'enter', target: 'house' }], next: 'q_box' },
+  q_box: { title: 'صندوق الجد', steps: [{ t: 'افتح صندوق الجد واقرأ الرسالة', type: 'open', target: 'box' }], next: 'q_mayor' },
+  q_mayor: { title: 'كلمة العمدة', steps: [{ t: 'كلّم العمدة مارتن في الساحة', type: 'talk', target: 'martin' }], next: 'q_bridge' },
+  q_bridge: {
+    title: 'الجسر المكسور',
+    steps: [
+      { t: 'هات ٣ ألواح خشب من كومة الحطب عند المخبز', type: 'collect', target: 'plank', count: 3 },
+      { t: 'سلّم الألواح للوكاس عند المزرعة', type: 'deliver', target: 'lukas' },
+    ],
+    next: 'q_key',
+  },
+  q_key: { title: 'المفتاح القديم', steps: [{ t: 'قول للعمدة إن الجسر اتصلح', type: 'talk', target: 'martin' }], next: 'q_cupboard' },
+  q_cupboard: { title: 'الخزانة المقفولة', steps: [{ t: 'افتح خزانة البيت بالمفتاح القديم', type: 'open', target: 'cupboard' }], next: null },
+  q_bread: { title: 'رغيف لصوفي', steps: [{ t: 'وصّل الرغيف لصوفي في بيتها', type: 'talk', target: 'sophie' }], next: null, side: true },
+};
+
+// ---- conversations ----
+// each entry is (story) => { start, nodes }; a node is { text, next } or { text, choices:[{text, goto, effect}] }
+// effects: 'start:q_x' | 'advance:q_x' | 'flag:x' | 'give:key' | 'give:bread' | 'open:box' | 'open:cupboard' | 'chapter'
+const CONVERSATIONS = {
+  martin: (st) => {
+    if (!st.done('q_mayor') && st.has('q_mayor')) {
+      return {
+        start: 'a',
+        nodes: {
+          a: {
+            text: 'مارتن: أهلاً بيك في فالدهايم. أنا مارتن، عمدة القرية. سمعت إنك وصلت بيت الحاج إبراهيم.',
+            choices: [
+              { text: 'لقيت رسالة من جدّي جوه البيت.', goto: 'b' },
+              { text: 'إيه اللي حصل في القرية بعد ما سافر؟', goto: 'c' },
+            ],
+          },
+          b: {
+            text: 'مارتن: رسالة؟ الراجل ده كان بيسيب حاجات في كل حتة. بص، قبل ما نتكلم في الماضي، فيه جسر في آخر الطريق الشرقي اتكسر من الشتا. لوكاس لوحده مش قادر.',
+            next: 'd',
+          },
+          c: {
+            text: 'مارتن: القرية صغيرة، والناس بتمشي على نفس العادة. بس في حاجات اتقفلت من ساعة ما جدّك مشي، وأنا اللي قافلها.',
+            next: 'd',
+          },
+          d: {
+            text: 'مارتن: ساعد لوكاس في الجسر، وأنا مش هنسى ده. وبعدها تعالالي، عندي حاجة تخص البيت.',
+            choices: [
+              { text: 'تمام، هروح للوكاس.', goto: 'e', effect: 'advance:q_mayor' },
+              { text: 'مش دلوقتي، عايز أشوف البيت الأول.', goto: 'f', effect: 'advance:q_mayor' },
+            ],
+          },
+          e: { text: 'مارتن: شكراً. هتلاقيه عند المزرعة، في آخر الطريق الشرقي.', end: true },
+          f: { text: 'مارتن: خد وقتك. بس الجسر مش هيستنى.', end: true },
+        },
+      };
+    }
+    if (st.has('q_key')) {
+      return {
+        start: 'a',
+        nodes: {
+          a: {
+            text: 'مارتن: الجسر اتصلح؟ قول لي إن الخشب مسك.',
+            choices: [
+              { text: 'اتصلح، ولوكاس بيشكرك.', goto: 'b', effect: 'advance:q_key' },
+              { text: 'لسه، بس قرب يخلص.', goto: 'c' },
+            ],
+          },
+          b: {
+            text: 'مارتن: كويس. خد، ده المفتاح القديم. بيفتح خزانة الأوضة اللي ورا في البيت. جدّك كان بيقفلها كل مرة يخرج.',
+            next: 'd',
+            effect: 'give:key',
+          },
+          c: { text: 'مارتن: لما يخلص تعالالي. المفتاح مش هيهرب.', end: true },
+          d: {
+            text: 'مارتن: وفيه حاجة لازم تعرفها. في رسايل كانت بتيجي لجدّك من بره القرية، وأنا اللي كنت بوصلها. آخر تلاتة منهم ضاعوا. مش أنا اللي ضيّعتهم.',
+            choices: [
+              { text: 'مين اللي كان بيبعتهم؟', goto: 'e' },
+              { text: 'ليه مقلتليش من الأول؟', goto: 'f' },
+            ],
+          },
+          e: { text: 'مارتن: مش عارف. الأسماء كانت بتتشال من الظرف. لو لقيت المفكرة، ابدأ منها.', end: true },
+          f: { text: 'مارتن: لأني مش متأكد من حاجة، ومش بحب أتكلم في اللي مش متأكد منه.', end: true },
+        },
+      };
+    }
+    if (st.done('q_cupboard')) {
+      return { start: 'a', nodes: { a: { text: 'مارتن: عرفت حاجة من الخزانة؟ ... لو لقيت الطريق اللي فوق، خد بالك. ده مكان مش بيرجع منه حد لوحده.', end: true } } };
+    }
+    return { start: 'a', nodes: { a: { text: 'مارتن: أنا في مكتب البلدية لو محتاجني. البيت بتاعك دلوقتي، اعمله اللي تحبه.', end: true } } };
+  },
+
+  lukas: (st) => {
+    if (st.has('q_bridge')) {
+      const step = st.step('q_bridge');
+      if (step <= 0) {
+        const planks = st.items.plank || 0;
+        if (planks >= 3) {
+          return {
+            start: 'a',
+            nodes: {
+              a: { text: `لوكاس: إيه ده، جبت الألواح التلاتة؟ وريني... أيوه، دول كفاية.`, next: 'b' },
+              b: { text: 'لوكاس: ثانية واحدة... خلاص، الجسر بقى يمشي تاني. قول للعمدة إن الخشب مسك، هو بيسأل على كل حاجة في القرية.', end: true, effect: 'deliver:lukas' },
+            },
+          };
+        }
+        return {
+          start: 'a',
+          nodes: {
+            a: {
+              text: `لوكاس: الجسر اللي عند حافة الغابة وقع من التلج. محتاج تلات ألواح. كومة الحطب اللي عند المخبز فيها اللي يكفي.${planks ? ` (معاك ${planks} من ٣)` : ''}`,
+              end: true,
+            },
+          },
+        };
+      }
+      return { start: 'a', nodes: { a: { text: 'لوكاس: الجسر بقى كويس. قول للعمدة إن الخشب مسك.', end: true, effect: 'deliver:lukas' } } };
+    }
+    if (st.done('q_bridge')) return { start: 'a', nodes: { a: { text: 'لوكاس: الجسر شغال. البقر بقت تعدي عليه تاني، الحمد لله.', end: true } } };
+    return { start: 'a', nodes: { a: { text: 'لوكاس: أهلاً! أنا لوكاس. المزرعة دي بتاعة العيلة من زمان. لو احتجت حاجة، أنا هنا.', end: true } } };
+  },
+
+  anna: (st) => {
+    if (st.has('q_bread')) {
+      return { start: 'a', nodes: { a: { text: 'آنا: الرغيف معاك؟ يبقى يوصلك صوفي في بيتها اللي جنب الكنيسة. متأخرش عليه، هي بتقفل بدري.', end: true } } };
+    }
+    if (st.items.bread) {
+      return { start: 'a', nodes: { a: { text: 'آنا: الرغيف في إيدك، يلا بسرعة قبل ما يبرد.', end: true } } };
+    }
+    return {
+      start: 'a',
+      nodes: {
+        a: {
+          text: 'آنا: صباح الخير! انت اللي في بيت الحاج إبراهيم، صح؟ ريحة الخبز هنا بتوصل لآخر الشارع.',
+          choices: [
+            { text: 'ممكن أساعدك في حاجة؟', goto: 'b' },
+            { text: 'عايز أسألك عن جدّي.', goto: 'c' },
+          ],
+        },
+        b: {
+          text: 'آنا: لو توصل الرغيف ده لصوفي، تبقى عملت معروف. هي قاعدة في البيت ومش بتنزل كتير من ساعة ما جدّك مشي.',
+          choices: [
+            { text: 'هوصّله.', goto: 'd', effect: 'start:q_bread' },
+            { text: 'مش وقته دلوقتي.', goto: 'e' },
+          ],
+        },
+        c: {
+          text: 'آنا: كان بياخد رغيفين كل يوم الفجر. واحد بياكله، وواحد كان بيحطه في شنطة ويمشي ناحية الغابة. عمري ما سألته.',
+          choices: [{ text: 'ممكن آخد الرغيف لصوفي؟', goto: 'b' }, { text: 'شكراً، هعدي عليك.', goto: 'e' }],
+        },
+        d: { text: 'آنا: خده، ولسه سخن. صوفي بتحب الرغيف السخن.', end: true, effect: 'give:bread' },
+        e: { text: 'آنا: زي ما تحب. أنا هنا كل يوم الصبح.', end: true },
+      },
+    };
+  },
+
+  emma: (st) => {
+    if (st.done('q_cupboard')) {
+      return { start: 'a', nodes: { a: { text: 'إيما: عرفت حاجة من المفكرة؟ أنا قلتلك إن في سر. خد بالك من الغابة، بجد.', end: true } } };
+    }
+    return {
+      start: 'a',
+      nodes: {
+        a: {
+          text: 'إيما: أنت الجديد! أنا إيما. بشوفك ماشي في الساحة من الصبح.',
+          choices: [
+            { text: 'البيت قديم شوية، مش عارف أبدأ منين.', goto: 'b' },
+            { text: 'تعرفي حاجة عن جدّي؟', goto: 'c' },
+          ],
+        },
+        b: { text: 'إيما: ابدأ من الصندوق. كل بيت في القرية دي فيه صندوق قديم، وكل صندوق فيه حكاية. جدّك كان بيحب الحكايات.', end: true },
+        c: { text: 'إيما: كان بيسلم عليّا كل يوم وهو راجع من الغابة. مرة قال لي: «في الغابة حاجة مش بتاعة حد، خلي بالك منها».', end: true },
+      },
+    };
+  },
+
+  sophie: (st) => {
+    if (st.items.bread) {
+      return {
+        start: 'a',
+        nodes: {
+          a: { text: 'صوفي: رغيف من آنا؟ الله يكرمك. أنا مش بنزل كتير من ساعة ما المكتبة اتقفلت.', next: 'b' },
+          b: {
+            text: 'صوفي: خد بالك، أنا كنت أمينة مكتبة القرية. لو لقيت ورقة قديمة أو خريطة، جيبهالي. أنا بعرف خطوط الناس هنا.',
+            end: true,
+            effect: 'advance:q_bread',
+          },
+        },
+      };
+    }
+    return { start: 'a', nodes: { a: { text: 'صوفي: أهلاً. أنا صوفي. لو احتجت حاجة من المكتبة، هي مقفولة بس الكتب لسه جوه.', end: true } } };
+  },
+};
+
+// ---- the story engine ----
+class Story {
+  constructor() { this.reset(); }
+  reset() {
+    this.quests = {};
+    this.flags = {};
+    this.items = { plank: 0, bread: 0 };
+    this.chapter = 1;
+    this.chapterDone = false;
+    this.log = [];
+  }
+
+  start(id) {
+    if (!QUESTS[id] || this.quests[id]) return false;
+    this.quests[id] = { status: 'active', step: 0 };
+    this.log.push({ t: Date.now(), kind: 'start', id });
+    return true;
+  }
+  has(id) { return !!this.quests[id] && this.quests[id].status === 'active'; }
+  done(id) { return !!this.quests[id] && this.quests[id].status === 'done'; }
+  step(id) { return this.quests[id] ? this.quests[id].step : -1; }
+  objective(id) {
+    const q = QUESTS[id], s = this.quests[id];
+    if (!q || !s) return '';
+    const step = q.steps[Math.min(s.step, q.steps.length - 1)];
+    if (!step) return '';
+    if (step.type === 'collect') return `${step.t} (${this.items[step.target] || 0}/${step.count})`;
+    return step.t;
+  }
+
+  // called by the world when something happens; returns the quest ids that moved
+  notify(type, target, amount = 1) {
+    const moved = [];
+    for (const id of Object.keys(this.quests)) {
+      if (this.quests[id].status !== 'active') continue;
+      const q = QUESTS[id], s = this.quests[id];
+      const step = q.steps[s.step];
+      if (!step || step.type !== type || step.target !== target) continue;
+      if (type === 'collect') {
+        if ((this.items[target] || 0) < step.count) continue;
+      }
+      this._advance(id);
+      moved.push(id);
+    }
+    return moved;
+  }
+
+  _advance(id) {
+    const q = QUESTS[id], s = this.quests[id];
+    s.step++;
+    if (s.step >= q.steps.length) {
+      s.status = 'done';
+      this.log.push({ t: Date.now(), kind: 'done', id });
+      if (q.next) this.start(q.next);
+      if (id === 'q_cupboard') this.chapterDone = true;
+    }
+  }
+
+  effect(e) {
+    if (!e) return;
+    const [kind, arg] = e.split(':');
+    if (kind === 'start') this.start(arg);
+    else if (kind === 'advance') this._advance(arg);
+    else if (kind === 'deliver') { this.takeItem('plank', 3); this.notify('deliver', arg); }
+    else if (kind === 'flag') this.flags[arg] = true;
+    else if (kind === 'give') { if (arg === 'bread') this.items.bread = 1; if (arg === 'key') this.flags.key = true; }
+    else if (kind === 'chapter') this.chapterDone = true;
+  }
+
+  addItem(name, n = 1) {
+    this.items[name] = (this.items[name] || 0) + n;
+    return this.notify('collect', name);
+  }
+  takeItem(name, n = 1) {
+    this.items[name] = Math.max(0, (this.items[name] || 0) - n);
+  }
+
+  activeQuests() { return Object.keys(this.quests).filter((id) => this.quests[id].status === 'active'); }
+  doneQuests() { return Object.keys(this.quests).filter((id) => this.quests[id].status === 'done'); }
+
+  serialize() {
+    return { quests: this.quests, flags: this.flags, items: this.items, chapter: this.chapter, chapterDone: this.chapterDone };
+  }
+  load(d) {
+    if (!d) return;
+    this.quests = d.quests || {};
+    this.flags = d.flags || {};
+    this.items = Object.assign({ plank: 0, bread: 0 }, d.items || {});
+    this.chapter = d.chapter || 1;
+    this.chapterDone = !!d.chapterDone;
   }
 }
 
@@ -2179,7 +2849,7 @@ const Audio = {
 
 
 /* ===== ui.js ===== */
-// Alpine Life — touch controls, HUD, dialogue box and menus.
+// Alpine Life — touch controls, HUD, dialogue, journal, reading panels.
 
 const $ = (id) => document.getElementById(id);
 
@@ -2188,15 +2858,16 @@ class UI {
     this.hooks = hooks;
     this.input = { move: { x: 0, y: 0 }, look: { x: 0, y: 0 }, run: false, jump: false };
     this.dialogueOpen = false;
-    this.dialogueLines = [];
-    this.dialogueIndex = 0;
-    this.onDialogueEnd = null;
+    this.onNodeDone = null;
+    this.onChoice = null;
     this.keys = {};
+    this.menuOpen = false;
+    this.readerOpen = false;
+    this.journalOpen = false;
     this.bindStick();
     this.bindLook();
     this.bindButtons();
     this.bindKeyboard();
-    this.menuOpen = false;
   }
 
   /* -------- joystick -------- */
@@ -2257,7 +2928,6 @@ class UI {
   bindButtons() {
     const buzz = (ms = 12) => { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} };
 
-    // run is a tap-to-toggle: one thumb, no holding
     const run = $('btnRun');
     run.addEventListener('pointerdown', (e) => {
       e.preventDefault();
@@ -2267,15 +2937,8 @@ class UI {
       if (this.hooks.onFirstTouch) this.hooks.onFirstTouch();
     });
 
-    // jump: held state, the player triggers on the press edge
     const jump = $('btnJump');
-    const jOn = (e) => {
-      e.preventDefault();
-      this.input.jump = true;
-      jump.classList.add('down');
-      buzz(14);
-      if (this.hooks.onFirstTouch) this.hooks.onFirstTouch();
-    };
+    const jOn = (e) => { e.preventDefault(); this.input.jump = true; jump.classList.add('down'); buzz(14); if (this.hooks.onFirstTouch) this.hooks.onFirstTouch(); };
     const jOff = () => { this.input.jump = false; jump.classList.remove('down'); };
     jump.addEventListener('pointerdown', jOn);
     jump.addEventListener('pointerup', jOff);
@@ -2285,9 +2948,11 @@ class UI {
     $('btnCam').addEventListener('click', (e) => { e.preventDefault(); buzz(); if (this.hooks.onCamera) this.hooks.onCamera(); });
     $('btnTalk').addEventListener('click', (e) => { e.preventDefault(); buzz(); if (this.hooks.onTalk) this.hooks.onTalk(); });
     $('btnMenu').addEventListener('click', (e) => { e.preventDefault(); buzz(); if (this.hooks.onMenu) this.hooks.onMenu(); });
+    $('btnJournal').addEventListener('click', (e) => { e.preventDefault(); buzz(); if (this.hooks.onJournal) this.hooks.onJournal(); });
 
-    $('dlgNext').addEventListener('click', (e) => { e.preventDefault(); this.advanceDialogue(); });
-    $('dlg').addEventListener('click', (e) => { e.preventDefault(); this.advanceDialogue(); });
+    $('dlgNext').addEventListener('click', (e) => { e.preventDefault(); this.advance(); });
+    $('readerClose').addEventListener('click', () => this.closeReader());
+    $('journalClose').addEventListener('click', () => this.closeJournal());
 
     $('btnPlay').addEventListener('click', () => this.hooks.onPlay && this.hooks.onPlay(false));
     $('btnContinue').addEventListener('click', () => this.hooks.onPlay && this.hooks.onPlay(true));
@@ -2297,18 +2962,11 @@ class UI {
       if (confirm('تبدأ من جديد؟ التقدم المحفوظ هيتمسح.')) this.hooks.onReset && this.hooks.onReset();
     });
     $('btnSound').addEventListener('click', () => this.hooks.onSound && this.hooks.onSound());
-    for (const b of $('qualitySeg').querySelectorAll('button')) {
-      b.addEventListener('click', () => this.hooks.onQuality && this.hooks.onQuality(b.dataset.q));
-    }
-    for (const b of $('sizeSeg').querySelectorAll('button')) {
-      b.addEventListener('click', () => this.hooks.onBtnSize && this.hooks.onBtnSize(b.dataset.size));
-    }
-    for (const b of $('sideSeg').querySelectorAll('button')) {
-      b.addEventListener('click', () => this.hooks.onBtnSide && this.hooks.onBtnSide(b.dataset.side));
-    }
+    for (const b of $('qualitySeg').querySelectorAll('button')) b.addEventListener('click', () => this.hooks.onQuality && this.hooks.onQuality(b.dataset.q));
+    for (const b of $('sizeSeg').querySelectorAll('button')) b.addEventListener('click', () => this.hooks.onBtnSize && this.hooks.onBtnSize(b.dataset.size));
+    for (const b of $('sideSeg').querySelectorAll('button')) b.addEventListener('click', () => this.hooks.onBtnSide && this.hooks.onBtnSide(b.dataset.side));
   }
 
-  // ---- control layout the player can adjust ----
   applyLayout(size = 'm', side = 'right') {
     const scale = size === 's' ? 0.84 : size === 'l' ? 1.1 : 1;
     const stick = size === 's' ? 0.92 : size === 'l' ? 1.0 : 1;
@@ -2324,11 +2982,15 @@ class UI {
       this.keys[e.code] = true;
       if (e.code === 'KeyC') this.hooks.onCamera && this.hooks.onCamera();
       if (e.code === 'KeyE') this.hooks.onTalk && this.hooks.onTalk();
-      if (e.code === 'Escape') this.hooks.onMenu && this.hooks.onMenu();
-      if (e.code === 'Space') { if (this.dialogueOpen) this.advanceDialogue(); else this.input.jump = true; }
+      if (e.code === 'KeyJ') this.hooks.onJournal && this.hooks.onJournal();
+      if (e.code === 'Escape') {
+        if (this.readerOpen) this.closeReader();
+        else if (this.journalOpen) this.closeJournal();
+        else this.hooks.onMenu && this.hooks.onMenu();
+      }
+      if (e.code === 'Space') { if (this.dialogueOpen) this.advance(); else this.input.jump = true; }
     });
     window.addEventListener('keyup', (e) => { this.keys[e.code] = false; if (e.code === 'Space') this.input.jump = false; });
-    // mouse look for desktop testing
     const c = $('c');
     let drag = null;
     c.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') drag = { x: e.clientX, y: e.clientY }; });
@@ -2341,7 +3003,6 @@ class UI {
     window.addEventListener('pointerup', () => { drag = null; });
   }
 
-  // merge keyboard into the input each frame, and hand back a look delta that resets
   readInput() {
     const k = this.keys;
     let kx = 0, ky = 0;
@@ -2380,41 +3041,106 @@ class UI {
     el.textContent = text;
     el.classList.remove('hidden');
   }
-  setTalkAvailable(on, name) {
+  // the single contextual action button (talk / enter / open / take)
+  setAction(label) {
     const b = $('btnTalk');
-    b.classList.toggle('hidden', !on);
-    if (on && name) b.textContent = `تحدّث مع ${name}`;
+    if (!label) { b.classList.add('hidden'); return; }
+    b.textContent = label;
+    b.classList.remove('hidden');
   }
+  hideAction() { $('btnTalk').classList.add('hidden'); }
   setFps(fps, q) { $('fpsLabel').textContent = `${fps} إطار/ث · جودة ${q}`; }
 
-  /* -------- dialogue -------- */
-  openDialogue(name, role, lines, onEnd) {
+  /* -------- dialogue with choices -------- */
+  beginConversation(name, role) {
     this.dialogueOpen = true;
-    this.dialogueLines = lines;
-    this.dialogueIndex = 0;
-    this.onDialogueEnd = onEnd || null;
     $('dlgName').textContent = name;
     $('dlgRole').textContent = role || '';
-    $('dlgText').textContent = lines[0];
     $('dlg').classList.remove('hidden');
     $('lookZone').classList.add('off');
     this.input.move.x = 0; this.input.move.y = 0; this.input.run = false;
+    this.onNodeDone = null; this.onChoice = null;
+    this.setChoices([]);
   }
-  advanceDialogue() {
+
+  showLine(text, choices, onChoice, onNext) {
+    $('dlgText').textContent = text;
+    this.onChoice = onChoice || null;
+    this.onNodeDone = onNext || null;
+    this.setChoices(choices || []);
+    $('dlgNext').classList.toggle('hidden', !!(choices && choices.length));
+    $('dlgHint').textContent = choices && choices.length ? 'اختار رد' : 'اضغط للمتابعة';
+  }
+
+  setChoices(list) {
+    const box = $('dlgChoices');
+    box.innerHTML = '';
+    if (!list.length) { box.classList.add('hidden'); return; }
+    box.classList.remove('hidden');
+    list.forEach((c, i) => {
+      const b = document.createElement('button');
+      b.className = 'choice';
+      b.textContent = c.text;
+      b.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        try { if (navigator.vibrate) navigator.vibrate(10); } catch (err) {}
+        const cb = this.onChoice;
+        this.onChoice = null;
+        this.setChoices([]);
+        if (cb) cb(i);
+      });
+      box.appendChild(b);
+    });
+  }
+
+  advance() {
     if (!this.dialogueOpen) return;
-    this.dialogueIndex++;
-    if (this.dialogueIndex >= this.dialogueLines.length) { this.closeDialogue(); return; }
-    $('dlgText').textContent = this.dialogueLines[this.dialogueIndex];
+    if (this.onChoice) return;             // waiting on a choice
+    const cb = this.onNodeDone;
+    this.onNodeDone = null;
+    if (cb) cb(); else this.closeDialogue();
   }
+
   closeDialogue() {
     this.dialogueOpen = false;
     $('dlg').classList.add('hidden');
+    this.setChoices([]);
     $('lookZone').classList.remove('off');
-    const cb = this.onDialogueEnd; this.onDialogueEnd = null;
-    if (cb) cb();
+    this.onNodeDone = null; this.onChoice = null;
   }
 
-  toast(text, ms = 2200) {
+  /* -------- reading (letter, notebook) -------- */
+  openReader(title, body) {
+    this.readerOpen = true;
+    $('readerTitle').textContent = title;
+    $('readerBody').innerHTML = body.split('\n').filter((l) => l.trim()).map((p) => `<p>${p}</p>`).join('');
+    $('reader').classList.remove('hidden');
+    $('lookZone').classList.add('off');
+    this.input.move.x = 0; this.input.move.y = 0;
+  }
+  closeReader() {
+    this.readerOpen = false;
+    $('reader').classList.add('hidden');
+    if (!this.dialogueOpen && !this.menuOpen && !this.journalOpen) $('lookZone').classList.remove('off');
+    if (this.onReaderClose) { const cb = this.onReaderClose; this.onReaderClose = null; cb(); }
+  }
+
+  /* -------- journal -------- */
+  openJournal(html) {
+    this.journalOpen = true;
+    $('journalBody').innerHTML = html;
+    $('journal').classList.remove('hidden');
+    $('lookZone').classList.add('off');
+    this.input.move.x = 0; this.input.move.y = 0;
+  }
+  closeJournal() {
+    this.journalOpen = false;
+    $('journal').classList.add('hidden');
+    if (!this.dialogueOpen && !this.menuOpen && !this.readerOpen) $('lookZone').classList.remove('off');
+  }
+
+  toast(text, ms = 2400) {
     const el = $('toast');
     el.textContent = text;
     el.classList.remove('hidden');
@@ -2428,9 +3154,7 @@ class UI {
     $('lookZone').classList.toggle('off', show);
     this.input.move.x = 0; this.input.move.y = 0; this.input.run = false;
   }
-  setQualityUI(q) {
-    for (const b of $('qualitySeg').querySelectorAll('button')) b.classList.toggle('on', b.dataset.q === q);
-  }
+  setQualityUI(q) { for (const b of $('qualitySeg').querySelectorAll('button')) b.classList.toggle('on', b.dataset.q === q); }
   setSoundUI(on) { $('btnSound').textContent = on ? 'مفتوح' : 'مقفول'; }
   showContinue(has) { $('btnContinue').classList.toggle('hidden', !has); }
   hideLoading() { $('loading').classList.add('hidden'); }
@@ -2438,7 +3162,7 @@ class UI {
 
 
 /* ===== main.js ===== */
-// Alpine Life — boot, game loop, clock, save, interaction.
+// Alpine Life — boot, loop, interaction, story wiring, save.
 
 
 
@@ -2446,8 +3170,11 @@ class UI {
 
 
 
-const SAVE_KEY = 'alpine_life_save_v1';
-const DAY_MINUTES = 15;                 // real minutes for one in-game day
+
+
+const SAVE_KEY = 'alpine_life_save_v2';
+const OLD_KEYS = ['alpine_life_save_v1'];
+const DAY_MINUTES = 15;
 const HOURS_PER_SEC = 24 / (DAY_MINUTES * 60);
 
 const canvas = document.getElementById('c');
@@ -2462,6 +3189,8 @@ const scene = new THREE.Scene();
 const world = new World(scene, renderer);
 const player = new Player(scene, world, { x: -6, z: 13, facing: 0.5 });
 const npcs = new NPCManager(scene, world);
+const interior = new Interior(scene);
+const story = new Story();
 
 const state = {
   day: 1,
@@ -2471,16 +3200,234 @@ const state = {
   btnSize: 'm',
   btnSide: 'right',
   started: false,
-  dialogueNpc: null,
+  indoor: false,
+  boxOpened: false,
+  cupboardOpened: false,
 };
 
+/* ---------------- quest feedback ---------------- */
+function snapshotQuests() {
+  return { active: story.activeQuests().join(','), done: story.doneQuests().join(',') };
+}
+function afterQuestChange(before) {
+  const after = snapshotQuests();
+  const newDone = after.done.split(',').filter((id) => id && !before.done.split(',').includes(id));
+  const newActive = after.active.split(',').filter((id) => id && !before.active.split(',').includes(id));
+  for (const id of newDone) {
+    ui.toast(`خلصت: ${QUESTS[id].title}`, 3000);
+    Audio.chime();
+  }
+  if (story.done('q_bridge')) world.setBridgeRepaired(true);
+  if (story.chapterDone) chapterCard();
+  if (newActive.length) {
+    const id = newActive[0];
+    ui.toast(`مهمة جديدة: ${QUESTS[id].title}`, 2800);
+  }
+
+  saveGame();
+}
+
+function journalHTML() {
+  const active = story.activeQuests();
+  const done = story.doneQuests();
+  let h = '';
+  if (active.length) {
+    h += active.map((id) => `<div class="jitem"><div class="jt">${QUESTS[id].title}</div><div class="jo">${story.objective(id)}</div></div>`).join('');
+  } else {
+    h += '<div class="jempty">مفيش مهام شغالة دلوقتي. اتكلم مع الناس في الساحة.</div>';
+  }
+  if (done.length) {
+    h += '<div class="jempty" style="margin:12px 0 6px">اللي خلص:</div>';
+    h += done.map((id) => `<div class="jitem done"><div class="jt">✓ ${QUESTS[id].title}</div></div>`).join('');
+  }
+  return h;
+}
+
+/* ---------------- conversations ---------------- */
+let convo = null;
+
+function applyEffect(effect) {
+  if (!effect) return;
+  const before = snapshotQuests();
+  story.effect(effect);
+  afterQuestChange(before);
+}
+
+function startConversation(npcId) {
+  const npc = npcs.list.find((n) => n.def.id === npcId);
+  if (!npc) return;
+  const maker = CONVERSATIONS[npcId];
+  if (!maker) {
+    const d = npcs.dialogueFor(npc, world.hours, state.seen);
+    state.seen[d.key] = (state.seen[d.key] || 0) + 1;
+    ui.beginConversation(npc.def.name, npc.def.role);
+    ui.showLine(d.text, null, null, () => ui.closeDialogue());
+    Audio.chime();
+    return;
+  }
+  convo = { npcId, tree: maker(story), node: null };
+  convo.node = convo.tree.start;
+  ui.beginConversation(npc.def.name, npc.def.role);
+  Audio.chime();
+  showNode();
+}
+
+function showNode() {
+  if (!convo) return;
+  const node = convo.tree.nodes[convo.node];
+  if (!node) { endConversation(); return; }
+  if (node.effect) applyEffect(node.effect);
+  const choices = node.choices ? node.choices.map((c) => ({ text: c.text })) : null;
+  ui.showLine(
+    node.text,
+    choices,
+    choices
+      ? (i) => {
+          const c = node.choices[i];
+          if (c.effect) applyEffect(c.effect);
+          if (c.goto) { convo.node = c.goto; showNode(); } else endConversation();
+        }
+      : null,
+    !choices
+      ? () => {
+          if (node.next) { convo.node = node.next; showNode(); } else endConversation();
+        }
+      : null,
+  );
+}
+
+function endConversation() {
+  convo = null;
+  ui.closeDialogue();
+  saveGame();
+}
+
+/* ---------------- house ---------------- */
+function enterHouse() {
+  state.indoor = true;
+  interior.show(true);
+  world.setIndoor(true);
+  player.floorY = interior.offset.y;
+  player.bounds = (p) => interior.clampPos(p);
+  player.camBounds = (v) => interior.clampCam(v);
+  player.camDistFn = (p, dx, dz, want) => interior.camDistance(p, dx, dz, want);
+  player.camDist = 3.2;
+  player.camPitch = 0.34;
+  const e = interior.entry;
+  player.teleport(e.x, e.z, PI);
+  ui.toast('البيت القديم');
+  const before = snapshotQuests();
+  story.notify('enter', 'house');
+  afterQuestChange(before);
+  if (!state.boxOpened && !story.has('q_box') && !story.done('q_box')) {
+    const b2 = snapshotQuests();
+    story.start('q_box');
+    afterQuestChange(b2);
+  }
+  saveGame();
+}
+
+function exitHouse() {
+  state.indoor = false;
+  interior.show(false);
+  world.setIndoor(false);
+  player.floorY = null;
+  player.bounds = null;
+  player.camBounds = null;
+  player.camDistFn = null;
+  player.camDist = 5.4;
+  player.camPitch = 0.24;
+  const d = world.houseDoor;
+  player.teleport(d.x + 1.4, d.z + 0.4, -PI / 2);
+  saveGame();
+}
+
+function doInteriorAction(id) {
+  if (id === 'exit') { exitHouse(); return; }
+  if (id === 'box') {
+    if (state.boxOpened) { ui.openReader('رسالة جدّي', LETTER); return; }
+    state.boxOpened = true;
+    interior.openBox();
+    Audio.chime();
+    ui.openReader('رسالة جدّي إبراهيم', LETTER);
+    const before = snapshotQuests();
+    story.flags.hasLetter = true;
+    story.notify('open', 'box');
+    afterQuestChange(before);
+    saveGame();
+    return;
+  }
+  if (id === 'cupboard') {
+    if (!story.flags.key) { ui.toast('الخزانة مقفولة. المفتاح عند العمدة مارتن.', 2600); return; }
+    if (state.cupboardOpened) { ui.openReader('مفكرة جدّي', NOTEBOOK); return; }
+    state.cupboardOpened = true;
+    interior.openCupboard();
+    Audio.chime();
+    ui.openReader('مفكرة جدّي (ناقصة)', NOTEBOOK);
+    const before = snapshotQuests();
+    story.flags.hasNotebook = true;
+    story.notify('open', 'cupboard');
+    afterQuestChange(before);
+    saveGame();
+  }
+}
+
+/* ---------------- interaction ---------------- */
+const woodpile = new THREE.Vector3(-17.1, 0, -11.5);
+const tmpA = new THREE.Vector3();
+
+function dist2D(a, b) { return Math.hypot(a.x - b.x, a.z - b.z); }
+
+function currentAction() {
+  if (state.indoor) {
+    let best = null, bd = 1e9;
+    for (const it of interior.interactables()) {
+      const d = dist2D(player.pos, it.pos);
+      if (d < it.r && d < bd) { bd = d; best = it; }
+    }
+    if (!best) return null;
+    if (best.id === 'box' && state.boxOpened) return { label: 'اقرأ الرسالة', run: () => doInteriorAction('box') };
+    if (best.id === 'cupboard') {
+      if (state.cupboardOpened) return { label: 'اقرأ المفكرة', run: () => doInteriorAction('cupboard') };
+      return { label: story.flags.key ? 'افتح الخزانة بالمفتاح' : 'الخزانة مقفولة', run: () => doInteriorAction('cupboard') };
+    }
+    return { label: best.label, run: () => doInteriorAction(best.id) };
+  }
+  const near = npcs.nearest(player.pos, 3.6);
+  if (near) return { label: `تحدّث مع ${near.npc.def.name}`, run: () => startConversation(near.npc.def.id) };
+  if (dist2D(player.pos, world.houseDoor) < 2.8) return { label: 'ادخل البيت', run: enterHouse };
+  const planks = story.items.plank || 0;
+  if (story.has('q_bridge') && story.step('q_bridge') === 0 && planks < 3 && dist2D(player.pos, woodpile) < 2.6) {
+    return { label: `خد لوح خشب (${planks}/3)`, run: takePlank };
+  }
+  return null;
+}
+
+function takePlank() {
+  const before = snapshotQuests();
+  const moved = story.addItem('plank', 1);
+  const n = story.items.plank || 0;
+  Audio.footstep(false);
+  if (n >= 3) ui.toast('معاك ٣ ألواح. ودّيهم للوكاس عند المزرعة.', 3000);
+  else ui.toast(`لوح خشب (${n}/3)`);
+  afterQuestChange(before);
+}
+
+function doAction() {
+  if (ui.dialogueOpen) { ui.advance(); return; }
+  const act = currentAction();
+  if (act) act.run();
+}
+
+/* ---------------- ui ---------------- */
 const ui = new UI({
   onFirstTouch: () => { if (state.sound) Audio.init(); },
-  onPlay: (continueSave) => startGame(continueSave),
-  onResume: () => { ui.openMenu(false); },
+  onPlay: (cont) => startGame(cont),
+  onResume: () => ui.openMenu(false),
   onMenu: () => { ui.openMenu(!ui.menuOpen); if (!ui.menuOpen) saveGame(); },
   onSave: () => { saveGame(); ui.toast('تم الحفظ'); },
-  onReset: () => { localStorage.removeItem(SAVE_KEY); location.reload(); },
+  onReset: () => { localStorage.removeItem(SAVE_KEY); OLD_KEYS.forEach((k) => localStorage.removeItem(k)); location.reload(); },
+  onJournal: () => { if (ui.journalOpen) ui.closeJournal(); else ui.openJournal(journalHTML()); },
   onSound: () => {
     state.sound = !state.sound;
     ui.setSoundUI(state.sound);
@@ -2496,8 +3443,17 @@ const ui = new UI({
     ui.toast(m === 'first' ? 'منظور أول' : 'منظور ثالث');
     Audio.chime();
   },
-  onTalk: () => talkToNearest(),
+  onTalk: () => doAction(),
 });
+
+// after the notebook is closed, the chapter card comes up once
+function chapterCard() {
+  if (!story.chapterDone || state.chapterShown) return;
+  state.chapterShown = true;
+  const show = () => ui.openReader('الفصل الأول: بداية جديدة', 'خلص الفصل الأول.\nالعلامة اللي على الخريطة بتشاور على حافة الغابة، والمفكرة ناقصة عشر صفحات.\n\nالفصل التاني: الرسائل القديمة — في التحديث اللي جاي.');
+  if (ui.readerOpen) ui.onReaderClose = show; else show();
+  saveGame();
+}
 
 /* ---------------- quality ---------------- */
 const QLV = { auto: 1, low: 0, high: 2 };
@@ -2509,7 +3465,7 @@ function applyQuality(q) {
   world.sun.castShadow = qLevel > 0;
   world.sun.shadow.mapSize.set(qLevel >= 2 ? 2048 : 1024, qLevel >= 2 ? 2048 : 1024);
   if (world.sun.shadow.map) { world.sun.shadow.map.dispose(); world.sun.shadow.map = null; }
-  if (world.snow) world.snow.visible = qLevel > 0;
+  world.snowEnabled = qLevel > 0;
   resize();
 }
 
@@ -2543,7 +3499,7 @@ window.addEventListener('orientationchange', () => setTimeout(resize, 220));
 function saveGame() {
   if (!state.started) return;
   const data = {
-    v: 1,
+    v: 2,
     day: state.day,
     hours: world.hours,
     x: +player.pos.x.toFixed(2),
@@ -2555,14 +3511,28 @@ function saveGame() {
     sound: state.sound,
     btnSize: state.btnSize,
     btnSide: state.btnSide,
+    indoor: state.indoor,
+    boxOpened: state.boxOpened,
+    cupboardOpened: state.cupboardOpened,
+    chapterShown: !!state.chapterShown,
+    story: story.serialize(),
     ts: Date.now(),
   };
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch (e) { /* private mode */ }
 }
+
 function loadGame() {
   let d = null;
   try { d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { d = null; }
-  return d && d.v === 1 ? d : null;
+  if (!d) {
+    for (const k of OLD_KEYS) {
+      try {
+        const old = JSON.parse(localStorage.getItem(k) || 'null');
+        if (old && old.v === 1) { d = old; break; }
+      } catch (e) { /* ignore */ }
+    }
+  }
+  return d && (d.v === 1 || d.v === 2) ? d : null;
 }
 const savedGame = loadGame();
 setInterval(() => saveGame(), 12000);
@@ -2580,52 +3550,61 @@ function startGame(continueSave) {
     state.sound = savedGame.sound !== false;
     state.btnSize = savedGame.btnSize || 'm';
     state.btnSide = savedGame.btnSide || 'right';
+    state.boxOpened = !!savedGame.boxOpened;
+    state.cupboardOpened = !!savedGame.cupboardOpened;
+    state.chapterShown = !!savedGame.chapterShown;
+    story.load(savedGame.story);
     world.setClock(savedGame.hours ?? 7.4, state.day);
     player.setMode(savedGame.camMode || 'third');
-    player.teleport(savedGame.x ?? -6, savedGame.z ?? 13, savedGame.facing ?? 0.5);
+    if (savedGame.indoor) {
+      state.indoor = true;
+      interior.show(true);
+      world.setIndoor(true);
+      interior.setBoxOpened(state.boxOpened);
+      interior.setCupboardOpened(state.cupboardOpened);
+      player.floorY = interior.offset.y;
+      player.bounds = (p) => interior.clampPos(p);
+      player.camBounds = (v) => interior.clampCam(v);
+      player.camDistFn = (p, dx, dz, want) => interior.camDistance(p, dx, dz, want);
+      player.camDist = 3.2;
+      player.camPitch = 0.34;
+  player.camBounds = (v) => interior.clampCam(v);
+      player.teleport(savedGame.x ?? interior.entry.x, savedGame.z ?? interior.entry.z, savedGame.facing ?? PI);
+    } else {
+      player.teleport(savedGame.x ?? -6, savedGame.z ?? 13, savedGame.facing ?? 0.5);
+    }
   } else {
+    story.reset();
+    story.start('q_home');
     world.setClock(7.4, 1);
     player.setMode('third');
     player.teleport(-6, 13, 0.5);
+    setTimeout(() => ui.toast('أهلاً بيك في فالدهايم. البيت القديم قدامك.', 3200), 600);
   }
+  world.setBridgeRepaired(story.done('q_bridge'));
   ui.setQualityUI(state.quality);
   ui.setSoundUI(state.sound);
   ui.applyLayout(state.btnSize, state.btnSide);
   applyQuality(state.quality);
   state.started = true;
   ui.showHUD();
-  ui.toast(continueSave && savedGame ? 'رجعت من حيث توقفت' : 'أهلاً بيك في فالدهايم');
-  player.onZone = (z) => ui.setZone(z);
   ui.setZone(player.zone);
-}
-
-/* ---------------- interaction ---------------- */
-function talkToNearest() {
-  if (ui.dialogueOpen) { ui.advanceDialogue(); return; }
-  const near = npcs.nearest(player.pos, 3.6);
-  if (!near) return;
-  const npc = near.npc;
-  const d = npcs.dialogueFor(npc, world.hours, state.seen);
-  state.seen[d.key] = (state.seen[d.key] || 0) + 1;
-  ui.openDialogue(npc.def.name, npc.def.role, [d.text], () => { state.dialogueNpc = null; });
-  state.dialogueNpc = npc.def.id;
-  Audio.chime();
+  if (continueSave && savedGame) ui.toast('رجعت من حيث توقفت');
   saveGame();
 }
 
-// tap directly on a villager
+/* ---------------- tap a villager directly ---------------- */
 const raycaster = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
 canvas.addEventListener('pointerup', (e) => {
-  if (!state.started || ui.dialogueOpen || ui.menuOpen) return;
+  if (!state.started || ui.dialogueOpen || ui.menuOpen || ui.readerOpen || ui.journalOpen) return;
   if (e.pointerType === 'mouse' && e.button !== 0) return;
   ndc.x = (e.clientX / window.innerWidth) * 2 - 1;
   ndc.y = -(e.clientY / window.innerHeight) * 2 + 1;
   raycaster.setFromCamera(ndc, player.camera);
   for (const npc of npcs.list) {
     const hit = raycaster.intersectObject(npc.char.group, true);
-    const dist = Math.hypot(npc.pos.x - player.pos.x, npc.pos.z - player.pos.z);
-    if (hit.length && dist < 7) { talkToNearest(); return; }
+    if (hit.length && dist2D(npc.pos, player.pos) < 7) { startConversation(npc.def.id); return; }
   }
 });
 
@@ -2637,11 +3616,9 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dtRaw = (now - last) / 1000;
   last = now;
-  // a low frame rate must not slow the walk down: allow up to 100 ms of simulation per frame
   const dt = Math.min(0.1, dtRaw);
 
   if (!state.started) {
-    // gentle orbit behind the start screen
     const t = now * 0.00006;
     const r = 26;
     player.camera.position.set(Math.sin(t) * r, 11 + Math.sin(t * 2) * 1.2, Math.cos(t) * r + 4);
@@ -2653,63 +3630,65 @@ function frame(now) {
 
   const freeCam = window.__alpineFreeCam;
   const input = ui.readInput();
-  const frozen = ui.dialogueOpen || ui.menuOpen;
+  const busy = ui.dialogueOpen || ui.menuOpen || ui.readerOpen || ui.journalOpen;
   if (freeCam) {
     player.camera.position.fromArray(freeCam.pos);
     player.camera.lookAt(freeCam.look[0], freeCam.look[1], freeCam.look[2]);
   } else {
-    player.update(dt, frozen ? { move: { x: 0, y: 0 }, look: { x: 0, y: 0 }, run: false, jump: false } : input);
+    player.update(dt, busy ? { move: { x: 0, y: 0 }, look: { x: 0, y: 0 }, run: false, jump: false } : input);
   }
   npcs.update(dt, world.hours, player.pos);
+  interior.update(dt);
 
-  // clock
-  world.hours += dt * HOURS_PER_SEC * (frozen ? 0 : 1);
+  world.hours += dt * HOURS_PER_SEC * (busy ? 0 : 1);
   if (world.hours >= 24) { world.hours -= 24; state.day++; }
   clockAcc += dt;
   if (clockAcc > 0.25) { clockAcc = 0; ui.setClock(world.hours, state.day); }
 
   world.update(dt, { camera: player.camera, playerPos: player.pos });
+  if (state.indoor) ui.setZone('البيت القديم');
 
-  // interaction prompt
-  const near = npcs.nearest(player.pos, 3.6);
-  ui.setTalkAvailable(!!near && !ui.dialogueOpen, near ? near.npc.def.name : '');
-  if (!near && !ui.dialogueOpen) ui.setPrompt(null);
-  else if (near && !ui.dialogueOpen) ui.setPrompt(`اقتربت من ${near.npc.def.name}`);
+  // contextual action button
+  if (!busy) {
+    const act = currentAction();
+    if (act) ui.setAction(act.label); else ui.hideAction();
+    ui.setPrompt(act ? '' : null);
+  } else {
+    ui.hideAction();
+  }
 
-  // ambience follows the weather and the hour
   Audio.setWind(world.snowLevel || 1, world.hours);
   Audio.ambient(dt, world.hours);
-
   qualityTick(dt);
   renderer.render(scene, player.camera);
 }
 
 /* ---------------- boot ---------------- */
 player.onFootstep = (run) => Audio.footstep(run);
+player.onZone = (z) => ui.setZone(z);
 resize();
 applyQuality(savedGame?.quality || 'auto');
 ui.setQualityUI(savedGame?.quality || 'auto');
 ui.applyLayout(savedGame?.btnSize || 'm', savedGame?.btnSide || 'right');
 ui.setSoundUI(savedGame?.sound !== false);
 ui.showContinue(!!savedGame);
-if (savedGame) {
-  world.setClock(savedGame.hours ?? 7.4, savedGame.day || 1);
-  player.teleport(savedGame.x ?? -6, savedGame.z ?? 13, savedGame.facing ?? 0.5);
-}
+if (savedGame) world.setClock(savedGame.hours ?? 7.4, savedGame.day || 1);
 ui.setClock(world.hours, state.day);
 requestAnimationFrame(frame);
 setTimeout(() => ui.hideLoading(), 260);
 
-// test / debug hook
 window.__alpine = {
-  world, player, npcs, scene, renderer, state, ui,
+  world, player, npcs, scene, renderer, state, ui, story, interior,
   setHour: (h) => world.setClock(h),
   start: () => startGame(!!savedGame),
   fps: () => fpsShown,
   quality: () => qLevel,
   teleport: (x, z, f) => player.teleport(x, z, f),
+  talk: () => doAction(),
+  action: () => currentAction(),
+  enterHouse, exitHouse,
+  journal: () => journalHTML(),
   freeCam: (pos, look) => { window.__alpineFreeCam = pos ? { pos, look } : null; },
-  talk: () => talkToNearest(),
 };
 
 

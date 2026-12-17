@@ -4925,6 +4925,7 @@ function frame(now) {
   const freeCam = window.__alpineFreeCam;
   const input = ui.readInput();
   const busy = ui.dialogueOpen || ui.menuOpen || ui.readerOpen || ui.journalOpen || ui.fishingOpen;
+  if (busy) ui.hideToast();
   if (fishing.active) { fishing.update(dt); ui.updateFishing(fishing); }
   if (freeCam) {
     player.camera.position.fromArray(freeCam.pos);
@@ -4980,7 +4981,7 @@ requestAnimationFrame(frame);
 setTimeout(() => ui.hideLoading(), 260);
 
 window.__alpine = {
-  build: 'alpine-2026-12-17T1640',
+  build: 'alpine-2026-12-17T1645',
   world, player, npcs, scene, renderer, state, ui, story, interior, fishing, farm,
   castRod, strikeRod, journal: () => journalHTML(),
   setHour: (h) => world.setClock(h),

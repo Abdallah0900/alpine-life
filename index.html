@@ -3100,6 +3100,267 @@ function vbCut(geo, boxes, keep) {
   geo.computeBoundingBox();
 }
 
+/* ===== village-textures.js ===== */
+// Real surfaces for the village. Small tiling maps (256px albedo + normal + roughness/metalness)
+// for wood, stone, roof tile, snow and iron, and the merged village meshes split into one mesh
+// per material so each face gets its own grain. Textures are generated in code, no downloads.
+
+const VTEX_SIZE = 256;
+const VTEX_TILE = 1.15;          // metres per texture repeat
+
+function vhash(i, j, seed) {
+  const a = Math.sin(i * 127.1 + j * 311.7 + seed * 74.7) * 43758.5453;
+  return a - Math.floor(a);
+}
+function vnoise(x, y, f, seed) {
+  const xi = Math.floor(x * f), yi = Math.floor(y * f);
+  const xf = x * f - xi, yf = y * f - yi;
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = vhash(((xi % f) + f) % f, ((yi % f) + f) % f, seed);
+  const b = vhash(((xi + 1) % f + f) % f, ((yi % f) + f) % f, seed);
+  const c = vhash(((xi % f) + f) % f, ((yi + 1) % f + f) % f, seed);
+  const d = vhash(((xi + 1) % f + f) % f, ((yi + 1) % f + f) % f, seed);
+  return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
+}
+function vsmooth(e0, e1, x) {
+  const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
+  return t * t * (3 - 2 * t);
+}
+
+// one material's maps: near-neutral albedo so the vertex-colour tint keeps the palette,
+// a height field turned into a normal map, and roughness (G) + metalness (B) in one texture
+function vtexMaps(kind) {
+  const S = VTEX_SIZE;
+  const alb = mkCanvas(S, S), rgh = mkCanvas(S, S);
+  const ax = alb.getContext('2d'), rx = rgh.getContext('2d');
+  const aimg = ax.createImageData(S, S), rimg = rx.createImageData(S, S);
+  const H = new Float32Array(S * S);
+  const strength = { wood: 1.3, stone: 1.3, tile: 1.5, snow: 0.32, metal: 0.4 }[kind] || 1;
+  for (let py = 0; py < S; py++) {
+    for (let px = 0; px < S; px++) {
+      const u = px / S, v = py / S;
+      let r = 1, g = 1, b = 1, h = 0.5, ro = 0.85, me = 0;
+      if (kind === 'wood') {
+        const warp = vnoise(u, v, 2, 3) * 2.0 + vnoise(u, v, 5, 8) * 1.4;
+        const ring = Math.sin((v * 7 + warp) * Math.PI);
+        const fine = vnoise(u, v, 34, 7);
+        const k = 0.96 + 0.09 * ring + 0.06 * fine;
+        r = 1.0 * k; g = 0.95 * k; b = 0.88 * k;
+        h = 0.5 + 0.24 * ring + 0.09 * fine;
+        ro = 0.84 + 0.06 * fine;
+        if (vnoise(u, v, 5, 21) > 0.94) { h -= 0.1; r *= 0.93; g *= 0.93; b *= 0.93; }  // knots
+      } else if (kind === 'stone') {
+        const rows = 5, cols = 4;
+        const ry = v * rows, cyi = Math.floor(ry), fy = ry - cyi;
+        const cx = u * cols + (cyi % 2) * 0.5, cxi = Math.floor(cx), fx = cx - cxi;
+        const edge = Math.min(fx, 1 - fx, fy, 1 - fy);
+        const mortar = vsmooth(0.015, 0.075, edge);
+        const tone = 0.9 + 0.14 * vhash(((cxi % cols) + cols) % cols, cyi, 4);
+        const n = vnoise(u, v, 26, 11) * 0.6 + vnoise(u, v, 9, 15) * 0.4;
+        const k = 1.06 * tone * (0.74 + 0.30 * mortar) * (0.94 + 0.12 * n);
+        r = 0.98 * k; g = 0.99 * k; b = 1.0 * k;
+        h = 0.28 + 0.62 * mortar + 0.10 * n;
+        ro = 0.88 - 0.06 * n;
+      } else if (kind === 'tile') {
+        const rows = 4, cols = 5;
+        const ry = v * rows, cyi = Math.floor(ry), fy = ry - cyi;
+        const cx = u * cols + (cyi % 2) * 0.5, cxi = Math.floor(cx), fx = cx - cxi;
+        const bowl = 1 - Math.pow((fx - 0.5) * 2, 2);
+        const lift = vsmooth(0.0, 0.18, fy) * (1 - 0.55 * vsmooth(0.86, 1.0, fy));
+        const tone = 0.88 + 0.16 * vhash(((cxi % cols) + cols) % cols, cyi, 9);
+        const n = vnoise(u, v, 22, 5);
+        const k = 1.16 * tone * (0.86 + 0.16 * bowl) * (0.95 + 0.08 * n);
+        r = 1.0 * k; g = 0.94 * k; b = 0.90 * k;
+        h = 0.22 + 0.58 * lift + 0.14 * bowl + 0.05 * n;
+        ro = 0.74 - 0.06 * n;
+      } else if (kind === 'snow') {
+        const n = vnoise(u, v, 7, 5) * 0.55 + vnoise(u, v, 24, 9) * 0.45;
+        const spark = vnoise(u, v, 60, 31) > 0.972 ? 0.22 : 0;
+        const k = 1.0 + 0.05 * n + spark;
+        r = 0.97 * k; g = 0.99 * k; b = 1.0 * k;
+        h = 0.5 + 0.22 * (n - 0.5) + spark * 0.6;
+        ro = 0.62 + 0.08 * n;
+      } else {                              // metal
+        const n = vnoise(u, v, 18, 13);
+        const sc = vnoise(u * 4, v, 48, 17) > 0.8 ? 0.1 : 0;
+        const k = 0.78 + 0.18 * n + sc;
+        r = k; g = k * 1.01; b = k * 1.03;
+        h = 0.5 + 0.06 * n - sc;
+        ro = 0.34 + 0.1 * n;
+        me = 0.3;
+      }
+      const i = (py * S + px) * 4;
+      aimg.data[i] = Math.min(255, r * 255);
+      aimg.data[i + 1] = Math.min(255, g * 255);
+      aimg.data[i + 2] = Math.min(255, b * 255);
+      aimg.data[i + 3] = 255;
+      rimg.data[i] = 255;
+      rimg.data[i + 1] = Math.min(255, ro * 255);
+      rimg.data[i + 2] = Math.min(255, me * 255);
+      rimg.data[i + 3] = 255;
+      H[py * S + px] = h;
+    }
+  }
+  ax.putImageData(aimg, 0, 0);
+  rx.putImageData(rimg, 0, 0);
+  // height field -> tangent-space normal map (wraps inside the tile, so it repeats cleanly)
+  const nrm = mkCanvas(S, S), nx = nrm.getContext('2d');
+  const nimg = nx.createImageData(S, S);
+  for (let py = 0; py < S; py++) {
+    for (let px = 0; px < S; px++) {
+      const l = H[py * S + ((px - 1 + S) % S)], rr = H[py * S + ((px + 1) % S)];
+      const d = H[((py - 1 + S) % S) * S + px], u2 = H[((py + 1) % S) * S + px];
+      let vx = (l - rr) * strength, vy = (d - u2) * strength, vz = 1;
+      const len = Math.hypot(vx, vy, vz) || 1;
+      vx /= len; vy /= len; vz /= len;
+      const i = (py * S + px) * 4;
+      nimg.data[i] = (vx * 0.5 + 0.5) * 255;
+      nimg.data[i + 1] = (vy * 0.5 + 0.5) * 255;
+      nimg.data[i + 2] = (vz * 0.5 + 0.5) * 255;
+      nimg.data[i + 3] = 255;
+    }
+  }
+  nx.putImageData(nimg, 0, 0);
+  return { alb, nrm, rgh, strength };
+}
+
+const VTEX_KINDS = ['wood', 'stone', 'tile', 'snow', 'metal'];
+let VTEX_MATS = null;
+function vtexMaterials() {
+  if (VTEX_MATS) return VTEX_MATS;
+  VTEX_MATS = {};
+  for (const kind of VTEX_KINDS) {
+    const m = vtexMaps(kind);
+    const map = toTex(m.alb); map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    const nrm = toTex(m.nrm); nrm.wrapS = nrm.wrapT = THREE.RepeatWrapping; nrm.colorSpace = THREE.NoColorSpace;
+    const rgh = toTex(m.rgh); rgh.wrapS = rgh.wrapT = THREE.RepeatWrapping; rgh.colorSpace = THREE.NoColorSpace;
+    // a flat colour under Lambert and a texture under a PBR material do not read the same
+    // brightness, so each surface gets a small lift to keep the village's original value range
+    const lift = { wood: 1.24, stone: 1.2, tile: 1.14, snow: 1.04, metal: 1.1 }[kind] || 1.1;
+    // gloss comes from specular + shininess per surface: wood dull, stone dusty, tiles satin,
+    // snow a soft sheen, iron tight and bright. Phong rather than PBR: same read, far cheaper.
+    const gloss = {
+      wood: { sh: 7, sp: '#221a14' }, stone: { sh: 12, sp: '#2b2b30' }, tile: { sh: 26, sp: '#3d3630' },
+      snow: { sh: 20, sp: '#a8bccc' }, metal: { sh: 85, sp: '#b9bec6' },
+    }[kind] || { sh: 10, sp: '#222' };
+    // snow covers the biggest area on screen and reads smooth, so it skips the normal map
+    VTEX_MATS[kind] = new THREE.MeshPhongMaterial({
+      map, normalMap: kind === 'snow' ? null : nrm,
+      normalScale: new THREE.Vector2(0.8, 0.8),
+      shininess: gloss.sh, specular: new THREE.Color(gloss.sp),
+      vertexColors: true,
+      color: new THREE.Color(lift, lift, lift),
+    });
+  }
+  return VTEX_MATS;
+}
+
+// which surface a flat colour belongs to, so the merged mesh can be split by material
+function vtexClass(c) {
+  // vertex colours arrive in linear space; classify in sRGB, where the palette was written
+  const sr = Math.pow(c.r, 1 / 2.2), sg = Math.pow(c.g, 1 / 2.2), sb = Math.pow(c.b, 1 / 2.2);
+  const mx = Math.max(sr, sg, sb), mn = Math.min(sr, sg, sb);
+  c = { r: sr, g: sg, b: sb };
+  const l = (mx + mn) / 2, s = mx - mn;
+  if (l > 0.93 && s < 0.05) return 'snow';
+  if (c.b > c.r + 0.015 && l > 0.72) return 'snow';
+  if (s < 0.085) return l > 0.45 ? 'stone' : 'metal';
+  if (c.b > c.r && l < 0.55) return 'tile';            // slate / cold roof
+  if (c.r > c.g + 0.09 && l < 0.45) return 'tile';     // deep red tile
+  if (c.r > c.b + 0.02) return l > 0.78 ? 'stone' : 'wood';
+  return 'stone';
+}
+
+// split a vertex-coloured merged mesh into one mesh per surface, with tiling UVs from position
+function vtexSplit(geo, opts = {}) {
+  const mats = vtexMaterials();
+  const pos = geo.attributes.position, nrm = geo.attributes.normal, col = geo.attributes.color;
+  const count = pos.count;
+  const uv = new Float32Array(count * 2);
+  for (let i = 0; i < count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    const nx = Math.abs(nrm.getX(i)), ny = Math.abs(nrm.getY(i)), nz = Math.abs(nrm.getZ(i));
+    let u, v;
+    if (ny >= nx && ny >= nz) { u = x; v = z; }
+    else if (nx >= nz) { u = z; v = y; }
+    else { u = x; v = y; }
+    uv[i * 2] = u / VTEX_TILE;
+    uv[i * 2 + 1] = v / VTEX_TILE;
+  }
+  const uvAttr = new THREE.BufferAttribute(uv, 2);
+  const idx = geo.index ? geo.index.array : null;
+  const triN = idx ? idx.length / 3 : count / 3;
+  const buckets = {};
+  for (const k of VTEX_KINDS) buckets[k] = [];
+  const tmp = new THREE.Color();
+  for (let t = 0; t < triN; t++) {
+    const a = idx ? idx[t * 3] : t * 3, b = idx ? idx[t * 3 + 1] : t * 3 + 1, c = idx ? idx[t * 3 + 2] : t * 3 + 2;
+    tmp.setRGB(
+      (col.getX(a) + col.getX(b) + col.getX(c)) / 3,
+      (col.getY(a) + col.getY(b) + col.getY(c)) / 3,
+      (col.getZ(a) + col.getZ(b) + col.getZ(c)) / 3,
+    );
+    buckets[vtexClass(tmp)].push(a, b, c);
+  }
+  const out = [];
+  for (const kind of VTEX_KINDS) {
+    const list = buckets[kind];
+    if (!list.length) continue;
+    const g2 = new THREE.BufferGeometry();
+    g2.setAttribute('position', pos);
+    g2.setAttribute('normal', nrm);
+    g2.setAttribute('color', col);
+    g2.setAttribute('uv', uvAttr);
+    g2.setIndex(new THREE.BufferAttribute(new Uint32Array(list), 1));
+    g2.computeBoundingSphere();
+    const mesh = new THREE.Mesh(g2, mats[kind]);
+    mesh.castShadow = opts.castShadow !== false;
+    mesh.receiveShadow = true;
+    mesh.name = (opts.name || 'vtex') + '-' + kind;
+    out.push(mesh);
+  }
+  return out;
+}
+
+// darken the lower part of the merged village so nothing floats: cheap baked ambient occlusion
+function vtexGroundAO(geo, low = 0.86, height = 1.5) {
+  const pos = geo.attributes.position, col = geo.attributes.color;
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i);
+    const k = low + (1 - low) * vsmooth(0, height, y);
+    col.setXYZ(i, col.getX(i) * k, col.getY(i) * k, col.getZ(i) * k);
+  }
+  col.needsUpdate = true;
+}
+
+// a soft contact shadow under each building, one draw call for the lot
+function vtexContactShadows(world, spots) {
+  const S = 128, c = mkCanvas(S, S), x = c.getContext('2d');
+  const g = x.createRadialGradient(S / 2, S / 2, S * 0.04, S / 2, S / 2, S * 0.5);
+  g.addColorStop(0, 'rgba(0,0,0,0.70)');
+  g.addColorStop(0.5, 'rgba(0,0,0,0.40)');
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  x.fillStyle = g; x.fillRect(0, 0, S, S);
+  const tex = toTex(c);
+  const parts = [];
+  for (const s of spots) {
+    const p = new THREE.PlaneGeometry(s.w, s.d);
+    const m = new THREE.Matrix4().makeRotationX(-PI / 2);
+    if (s.rot) m.multiply(new THREE.Matrix4().makeRotationY(s.rot));
+    m.setPosition(s.x, 0.055, s.z);
+    p.applyMatrix4(m);
+    parts.push(p);
+  }
+  const geo = mergeGeometries(parts, false);
+  parts.forEach((p) => p.dispose());
+  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.38, depthWrite: false });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.renderOrder = 1;
+  mesh.name = 'contact-shadows';
+  world.scene.add(mesh);
+  return mesh;
+}
+
 function buildDetailedVillage(world) {
   const CH = [
     { id: 'house', x: -21, z: 12, rotY: PI / 2, w: 8, d: 7, h: 4.2, lit: false },
@@ -3126,13 +3387,28 @@ function buildDetailedVillage(world) {
   const g = new GB(), glow = new GB();
   for (const o of CH) vbChalet(g, glow, o);
   vbChurch(g, glow, { x: 0, z: -28 });
-  const built = new THREE.Mesh(g.build(), world.surfaceMesh.material);
-  built.castShadow = true; built.receiveShadow = true; built.name = 'village-built';
-  world.scene.add(built);
+  const builtGeo = g.build();
+  world.builtMesh = new THREE.Mesh(builtGeo, world.surfaceMesh.material);
+  world.builtMesh.name = 'village-built';
+
+  // real surfaces: bake a ground gradient into the vertex colours, then split the merged
+  // meshes into one mesh per material (wood / stone / tile / snow / iron)
+  vtexGroundAO(world.surfaceMesh.geometry);
+  vtexGroundAO(builtGeo);
+  const props = vtexSplit(world.surfaceMesh.geometry, { name: 'village' });
+  const buildings = vtexSplit(builtGeo, { name: 'built' });
+  world.surfaceMesh.visible = false;
+  world.scene.remove(world.surfaceMesh);
+  for (const m of props) world.scene.add(m);
+  for (const m of buildings) world.scene.add(m);
   const litMesh = new THREE.Mesh(glow.build(), world.glowMat);
   litMesh.name = 'village-built-glow';
   world.scene.add(litMesh);
-  world.builtMesh = built;
+
+  const shadows = CH.map((o) => ({ x: o.x, z: o.z, rot: o.rotY, w: o.w + 2.4, d: o.d + 2.4 }));
+  shadows.push({ x: 0, z: -28, rot: 0, w: 13.5, d: 17.5 });
+  shadows.push({ x: 0, z: -18.4, rot: 0, w: 7, d: 7 });
+  vtexContactShadows(world, shadows);
 
   // the signs sit above the doors, clear of the door frame
   for (const o of CH) {
@@ -6461,7 +6737,7 @@ requestAnimationFrame(frame);
 setTimeout(() => ui.hideLoading(), 260);
 
 window.__alpine = {
-  build: 'alpine-2026-12-18T2100',
+  build: 'alpine-2026-12-19T2110',
   world, player, npcs, scene, renderer, state, ui, story, interior, fishing, farm, mapView, activeTarget, placeNameAt, assets,
   castRod, strikeRod, journal: () => journalHTML(),
   setHour: (h) => world.setClock(h),
